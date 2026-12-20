@@ -1,0 +1,20 @@
+{
+  "name": "anatomy-of-the-ria-takeover-film",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "The Fine Print — premium canvas film engine. Render: npm run film:screening",
+  "scripts": {
+    "film:screening": "node tools/render-clip.mjs --cut screening",
+    "film:full": "node tools/render-full.mjs",
+    "frames": "node tools/frame-dump.mjs"
+  },
+  "dependencies": {
+    "@andresaya/edge-tts": "^1.9.1",
+    "canvas": "^3.2.3"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "typescript": "^7.1.2"
+  }
+}
