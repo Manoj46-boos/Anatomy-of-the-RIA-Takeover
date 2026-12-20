@@ -142,7 +142,14 @@ async function renderSegment(seg, idx) {
 }
 
 const parts = [];
+const fromIdx = parseInt(arg('--from', '0'), 10);
+const toIdx = arg('--to') !== undefined ? parseInt(arg('--to'), 10) : segments.length - 1;
 for (let i = 0; i < segments.length; i++) {
+  if (i < fromIdx || i > toIdx) {
+    // partial run: reuse the already-encoded segment files
+    parts.push(path.join(OUT_DIR, `seg-${String(i).padStart(2, '0')}-${segments[i].key}.mp4`));
+    continue;
+  }
   parts.push(await renderSegment(segments[i], i));
 }
 

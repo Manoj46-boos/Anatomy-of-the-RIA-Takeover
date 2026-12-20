@@ -325,7 +325,7 @@ registerScene('caseFile', (g) => {
   sceneHead(ctx, g, 'THE CASE FILE · PRIMARY DOCUMENTS ON SCREEN', `${sp.title} — ${sp.sub}`, { tone: sp.tone, titleSize: 50, y: 104, maxW: 1460 });
 
   // the folder spread
-  const fx = W * 0.5 - 500, fy = 300, fw = 1000, fh = 470;
+  const fx = W * 0.5 - 500, fy = 262, fw = 1000, fh = 440;
   // folder tab
   ctx.save();
   ctx.fillStyle = mixHex(P.paperDeep, '#FFFFFF', 0.1);
@@ -345,7 +345,7 @@ registerScene('caseFile', (g) => {
     if (p <= 0) return;
     ctx.save();
     ctx.globalAlpha = p;
-    const y = fy + 74 + i * 100;
+    const y = fy + 70 + i * 92;
     ctx.font = face(600, 24, FONT_MONO);
     ctx.fillStyle = P[sp.tone];
     ctx.fillText(row[0], fx + 60, y);
@@ -354,7 +354,7 @@ registerScene('caseFile', (g) => {
     ctx.fillText(row[1], fx + 60, y + 40);
     ctx.strokeStyle = rgba(P.rule, 0.8);
     ctx.lineWidth = 1.6;
-    ctx.beginPath(); ctx.moveTo(fx + 60, y + 58); ctx.lineTo(fx + fw - 60, y + 58); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(fx + 60, y + 54); ctx.lineTo(fx + fw - 60, y + 54); ctx.stroke();
     ctx.restore();
   });
   // the stamp
@@ -375,7 +375,7 @@ registerScene('caseFile', (g) => {
       pr.landed = true;
     }
     ctx.save();
-    ctx.translate(fx + fw - 210, fy + 110);
+    ctx.translate(fx + fw - 206, fy + 96);
     ctx.rotate(pr.rot * Math.PI / 180);
     ctx.scale(pr.scale, pr.scale);
     ctx.strokeStyle = rgba(P[sp.tone], pr.landed ? lerp(0.82, 1, pr.bleed) : 0.9);
@@ -390,7 +390,7 @@ registerScene('caseFile', (g) => {
     ctx.fillText(sp.stampSub, 0, 30);
     ctx.textAlign = 'left';
     ctx.restore();
-    waxSeal(ctx, fx + fw - 240, fy + 190, 30, seg(g.gT, stT0 + 200, stT0 + 600), {});
+    waxSeal(ctx, fx + fw - 74, fy + fh - 52, 30, seg(g.gT, stT0 + 200, stT0 + 600), {});
   }
   // the verdict
   const vP = seg(g.gT, stT0 + 500, stT0 + 1200, easeOutCubic);
@@ -399,7 +399,7 @@ registerScene('caseFile', (g) => {
   ctx.font = face(600, 40, FONT_DISPLAY);
   ctx.fillStyle = P.ink;
   ctx.textAlign = 'center';
-  ctx.fillText(sp.verdict, W / 2, 742);
+  ctx.fillText(sp.verdict, W / 2, 764);
   ctx.textAlign = 'left';
   ctx.restore();
   sourceTag(ctx, sp.src, W);
