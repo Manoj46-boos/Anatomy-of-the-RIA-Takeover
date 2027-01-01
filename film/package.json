@@ -3,11 +3,13 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "The Fine Print — premium canvas film engine. Render: npm run film:screening",
+  "description": "The Fine Print — premium canvas film engine with a pre-rendered 3D presenter. Render: npm run film:screening · QA: npm run qa",
   "scripts": {
     "film:screening": "node tools/render-clip.mjs --cut screening",
     "film:full": "node tools/render-full.mjs",
-    "frames": "node tools/frame-dump.mjs"
+    "frames": "node tools/frame-dump.mjs",
+    "atlas": "node tools/build-atlas.mjs",
+    "qa": "node tools/qa-layout.mjs --json build/qa/layout.json && node tools/qa-motion.mjs --csv build/qa/motion.csv"
   },
   "dependencies": {
     "@andresaya/edge-tts": "^1.9.1",
@@ -16,5 +18,8 @@
   "devDependencies": {
     "@types/node": "^26.6.12",
     "typescript": "^7.1.2"
+  },
+  "allowScripts": {
+    "canvas@3.2.5": true
   }
 }

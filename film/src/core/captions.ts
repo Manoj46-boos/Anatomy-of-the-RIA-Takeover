@@ -28,7 +28,7 @@ export function captionRows(
   const words = line.words;
   let s = size;
   const windows: { words: CaptionWord[]; text: string; width: number; start: number; end: number }[] = [];
-  ctx.font = face(600, s, FONT_UI);
+  ctx.font = face(700, s, FONT_UI); // measure at the heaviest weight so the row never re-flows
   let cur: CaptionWord[] = [];
   let curText = '';
   const flush = () => {
@@ -103,7 +103,9 @@ export function drawCaptions(
     const isActive = t >= cw.t && t < cw.t + Math.max(160, cw.d);
     const spoken = t >= cw.t;
     ctx.font = face(isActive ? 700 : 600, size, FONT_UI);
+    ctx.font = face(700, size, FONT_UI);          // stable advance for every word
     const wWidth = ctx.measureText(cw.w + ' ').width;
+    ctx.font = face(isActive ? 700 : 600, size, FONT_UI);
     ctx.fillStyle = isActive ? P.seal : spoken ? P.ink : rgba(P.inkSoft, 0.6);
     ctx.fillText(cw.w, x, baseY);
     if (isActive) {

@@ -7,15 +7,15 @@
  */
 
 import { registerScene } from '../core/registry.ts';
-import { P, rgba, panel, rr, face, FONT_DISPLAY, FONT_MONO, FONT_UI, untrack, tracked, M } from '../core/palette.ts';
+import { P, rgba, panel, rr, face, fitText, wrap, FONT_DISPLAY, FONT_MONO, FONT_UI, untrack, tracked, M } from '../core/palette.ts';
 import { clamp01, seg, easeOutCubic, easeInOutSine, countUp, microShake } from '../core/easing.ts';
 import {
   highlighter, inkDrawOn, stampSlam, redactionBar, waxSeal, sourceTag,
   impactRing, dustMotes, penTrail,
 } from '../core/vfx.ts';
 import { sceneHead, evidenceNumeral, evidenceChip, evidencePanel, statBar, penArrow } from './kit.ts';
-import { drawFigure } from '../core/figures-poses.ts';
 import type { SceneCtx } from '../core/registry.ts';
+import { recordShape } from '../core/layout.ts';
 
 // ── helpers local to the document family ─────────────────────────────────────
 
@@ -122,7 +122,7 @@ registerScene('letterCold', (g) => {
   // the annotation label beneath (honest, small)
   ctx.font = face(400, 21, FONT_MONO);
   ctx.fillStyle = rgba(P.inkFaint, 0.95);
-  ctx.fillText('Representative language, illustrative. Mechanism: Investment Advisers Act §205(a)(2).', sx + 46, sy + sheetH - 52);
+  fitText(ctx, 'Representative language, illustrative. Mechanism: Investment Advisers Act §205(a)(2).', sx + 46, sy + sheetH - 52, sheetW - 92, 21, 400, FONT_MONO, rgba(P.inkFaint, 0.95), 15);
 
   // the date line the clause refers to
   ctx.font = face(500, 24, FONT_MONO);
@@ -131,7 +131,7 @@ registerScene('letterCold', (g) => {
 
   if (stage === 'clause') {
     // the red ASSIGNMENT stamp slams into the corner
-    folioStampLocal(ctx, g, sx + sheetW - 116, sy + 58, 'ASSIGNMENT', 300, 900);
+    folioStampLocal(ctx, g, sx + sheetW - 170, sy + sheetH - 166, 'ASSIGNMENT', 300, 900);   // clear of the date line
     return;
   }
 
@@ -148,7 +148,7 @@ registerScene('letterCold', (g) => {
     // the pen note on the desk, right of the sheet
     ctx.font = face(500, 40, FONT_DISPLAY);
     ctx.fillStyle = P.seal;
-    ctx.fillText('Silence = yes.', sx + sheetW + 60, sy + 200);
+    fitText(ctx, 'Silence = yes.', sx + sheetW + 40, sy + 200, 200, 36, 500, FONT_DISPLAY, P.seal, 28);
     inkDrawOn(ctx, seg(g.gT, 1450, 2100, easeOutCubic), sx + sheetW + 60, sy + 222, 250, 8, (c) => {
       c.beginPath(); c.moveTo(0, 0); c.quadraticCurveTo(125, 5, 250, 2);
     }, { col: rgba(P.seal, 0.8), lw: 3, dir: 'ltr' });
@@ -174,7 +174,7 @@ registerScene('letterCold', (g) => {
     ctx.fillText('…and about the clock running behind it.', W / 2, sy + sheetH + 120);
     ctx.textAlign = 'left';
     // the tiny unrolled clock hint — the film's artifact, first appearance
-    drawClockHint(ctx, W / 2 + 445, sy + sheetH + 100, g.gT);
+    drawClockHint(ctx, W / 2 + 560, sy + sheetH + 100, g.gT);
     ctx.restore();
     dustMotes(ctx, W, H, g.t, 10);
   }
@@ -258,7 +258,7 @@ registerScene('statutePlate', (g) => {
   const { ctx, W, s } = g;
   sceneHead(ctx, g, 'THE LAW · INVESTMENT ADVISERS ACT OF 1940', 'Section 205(a)(2)', { tone: 'slate', titleSize: 66, y: 112 });
   const py = 300;
-  evidencePanel(ctx, g, W * 0.5 - 560, py, 1120, 330, { aged: true, tint: '#FBF6EA' });
+  evidencePanel(ctx, g, W * 0.5 - 560, py, 1120, 288, { aged: true, tint: '#FBF6EA' });
   // the statute text
   ctx.save();
   ctx.globalAlpha = seg(g.gT, 260, 760, easeOutCubic);
@@ -288,11 +288,11 @@ registerScene('statutePlate', (g) => {
   waxSeal(ctx, W * 0.5 + 460, py + 96, 44, seg(g.gT, 700, 1200), { glyph: '§' });
 
   // the assignment flow — your contract travels to a new principal
-  const fy = 640;
+  const fy = 652;
   const flowP = seg(g.gT, 900, 2200, easeOutCubic);
   ctx.save();
   ctx.globalAlpha = seg(g.gT, 850, 1400, easeOutCubic);
-  panel(ctx, W * 0.5 - 560, fy - 54, 1120, 190, { r: 10 });
+  panel(ctx, W * 0.5 - 560, fy - 54, 1120, 182, { r: 10 });
   ctx.font = face(600, 27, FONT_UI);
   ctx.fillStyle = P.ink;
   ctx.fillText('YOUR CONTRACT', W * 0.5 - 480, fy + 6);
@@ -312,7 +312,7 @@ registerScene('statutePlate', (g) => {
   ctx.font = face(500, 24, FONT_MONO);
   ctx.fillStyle = P.slate;
   ctx.globalAlpha = flowP;
-  ctx.fillText('the law says someone must ask you', W * 0.5 - 96, fy + 92);
+  ctx.fillText('the law says someone must ask you', W * 0.5 - 96, fy + 100);
   ctx.globalAlpha = 1;
 
   // the letter's verdict line
@@ -322,7 +322,7 @@ registerScene('statutePlate', (g) => {
   ctx.font = face(600, 42, FONT_DISPLAY);
   ctx.fillStyle = P.ink;
   ctx.textAlign = 'center';
-  ctx.fillText('The industry\u2019s way of asking: silence means agreement.', W / 2, 768);
+  ctx.fillText('The industry\u2019s way of asking: silence means agreement.', W / 2, 826);
   ctx.textAlign = 'left';
   ctx.restore();
   sourceTag(ctx, 'Investment Advisers Act of 1940, §205(a)(2)', W);
@@ -342,7 +342,7 @@ registerScene('epigram', (g) => {
   ctx.font = face(600, 640, FONT_DISPLAY);
   ctx.fillStyle = P.seal;
   ctx.textAlign = 'center';
-  ctx.fillText('§', W * 0.82, H * 0.62);
+  ctx.fillText('§', W * 0.74, H * 0.62);   // inside the content column
   ctx.textAlign = 'left';
   ctx.restore();
 
@@ -351,9 +351,9 @@ registerScene('epigram', (g) => {
     const inP = seg(g.gT, 140 + i * 380, 760 + i * 380, easeOutCubic);
     ctx.save();
     ctx.globalAlpha = inP;
-    ctx.font = face(i === punch - 1 ? 800 : 500, size, FONT_DISPLAY);
     ctx.fillStyle = i === punch - 1 ? P.seal : P.ink;
-    ctx.fillText(line, W / 2, startY + i * size * 1.28);
+    fitText(ctx, line, W / 2, startY + i * size * 1.28, 1120, size, i === punch - 1 ? 800 : 500, FONT_DISPLAY, i === punch - 1 ? P.seal : P.ink, size * 0.8);
+    ctx.textAlign = 'center';
     // the pen underline draws under the punch line
     if (i === punch - 1) {
       const w2 = ctx.measureText(line).width;
@@ -393,10 +393,11 @@ registerScene('denominators', (g) => {
     ctx.font = face(700, 62, FONT_DISPLAY);
     ctx.fillStyle = P.ink;
     ctx.textAlign = 'center';
-    ctx.fillText('"PE backs ~90% of all RIA deals"', W / 2, 445);
+    fitText(ctx, '"PE backs ~90% of all RIA deals"', W / 2, 445, 780, 62, 700, FONT_DISPLAY, P.ink, 48);
+    ctx.textAlign = 'center';
     ctx.textAlign = 'left';
     ctx.restore();
-    folioStampLocal(ctx, g, W * 0.5 + 420, 372, 'COLLAPSED', 260, 1100);
+    folioStampLocal(ctx, g, W * 0.5 + 290, 352, 'COLLAPSED', 220, 1100);   // inside the scrap's edge
     ctx.font = face(400, 28, FONT_MONO);
     ctx.fillStyle = P.inkSoft;
     ctx.fillText('deals · dollars · periods — three denominators wearing one headline', W * 0.5 - 420, 590);
@@ -409,22 +410,22 @@ registerScene('denominators', (g) => {
       { pct: '92%', of: 'of Q4-2025 transacted assets', what: 'DOLLARS · one quarter', src: 'Mercer Capital', tone: 'verdant' as const },
       { pct: '89%', of: 'of H1-2026 announced deals', what: 'DEAL COUNT · half year', src: 'PwC US Deals', tone: 'seal' as const },
     ];
-    const cw = 470, gapX = 60;
+    const cw = 400, gapX = 40;   // three cards inside the content column (clear of the presenter lane)
     const x0 = W / 2 - (cw * 3 + gapX * 2) / 2;
     cards.forEach((c, i) => {
       const x = x0 + i * (cw + gapX);
-      evidencePanel(ctx, g, x, 320, cw, 420, { t0: 150 + i * 260, aged: i === 1 });
-      evidenceNumeral(ctx, g, x + 50, 320 + 170, c.pct, c.of, {
-        size: 128, tone: c.tone, t0: 300 + i * 260, source: c.src,
+      evidencePanel(ctx, g, x, 320, cw, 366, { t0: 150 + i * 260, aged: i === 1 });
+      evidenceNumeral(ctx, g, x + 40, 320 + 170, c.pct, c.of, {
+        size: 128, tone: c.tone, t0: 300 + i * 260, source: c.src, labelMaxW: cw - 70,
       });
       // the denominator bar — the fraction's own shape
-      statBar(ctx, g, x + 50, 320 + 300, cw - 100, 16, 0.9, 420 + i * 260, rgba(P[c.tone], 0.9));
+      statBar(ctx, g, x + 40, 320 + 262, cw - 80, 16, [0.72, 0.92, 0.89][i], 420 + i * 260, rgba(P[c.tone], 0.9));
       ctx.font = face(500, 23, FONT_MONO);
       ctx.fillStyle = rgba(P.inkSoft, 0.95);
-      ctx.fillText(c.what, x + 50, 320 + 356);
+      ctx.fillText(c.what, x + 40, 320 + 318);
       ctx.font = face(600, 25, FONT_UI);
       ctx.fillStyle = P.ink;
-      ctx.fillText(`denominator ${i + 1}`, x + 50, 320 + 60);
+      ctx.fillText(`denominator ${i + 1}`, x + 40, 320 + 60);
     });
     // the verdict line
     const vP = seg(g.gT, 1500, 2100, easeOutCubic);
@@ -433,10 +434,10 @@ registerScene('denominators', (g) => {
     ctx.font = face(500, 40, FONT_DISPLAY);
     ctx.fillStyle = P.ink;
     ctx.textAlign = 'center';
-    ctx.fillText('Three denominators. Three periods. One honest sentence:', W / 2, 712);
+    ctx.fillText('Three denominators. Three periods. One honest sentence:', W / 2, 744);
     ctx.font = face(800, 48, FONT_DISPLAY);
     ctx.fillStyle = P.seal;
-    ctx.fillText('seven in ten deals by count — far more of the dollars.', W / 2, 762);
+    ctx.fillText('seven in ten deals by count — far more of the dollars.', W / 2, 796);
     ctx.textAlign = 'left';
     ctx.restore();
     return;
@@ -454,14 +455,19 @@ registerScene('denominators', (g) => {
   ctx.restore();
   // the tally: 7 of 10 filled, engraved
   const tally = countUp(g.gT, 800, 1200);
-  drawTallyTen(ctx, W / 2 - 330, 620, Math.round(tally * 10), P.slate);
+  drawTallyTen(ctx, W / 2 - 330, 560, Math.round(tally * 10), P.slate);
   ctx.font = face(500, 30, FONT_MONO);
   ctx.fillStyle = P.inkSoft;
-  ctx.fillText('≈ 7 of 10 deals by COUNT — the DOLLARS run far higher', W / 2 - 300, 720);
+  ctx.textAlign = 'center';
+  ctx.fillText('≈ 7 of 10 deals by COUNT — the DOLLARS run far higher', W / 2, 724);
+  ctx.textAlign = 'left';
   void statBar; void evidenceChip; void penArrow;
 });
 
 function drawTallyTen(ctx: CanvasRenderingContext2D, x: number, y: number, n: number, col: string): void {
+  // the tally block's bounds (both rows + the diagonal closes, stroke width included) are an element the focus
+  // brackets can enclose — the strokes are paths, so nothing else records them
+  recordShape(ctx, x - 14, y - 4, 438, 148);
   ctx.save();
   for (let i = 0; i < 10; i++) {
     const cx = x + (i % 5) * 92 + Math.floor(i / 5) * 40;
@@ -497,8 +503,14 @@ registerScene('balcony', (g) => {
   for (const [bx, bh] of bldgs) {
     ctx.fillRect(bx, by + 380 - bh, 150, bh);
   }
-  // the balcony floor
-  ctx.fillStyle = rgba(P.ink, 0.16);
+  // the balcony floor — its front edge is the drop: the shadow below is the fall
+  const dropG = ctx.createLinearGradient(0, by + 342, 0, by + 520);
+  dropG.addColorStop(0, rgba(P.ink, 0.42));
+  dropG.addColorStop(0.5, rgba(P.ink, 0.18));
+  dropG.addColorStop(1, rgba(P.ink, 0));
+  ctx.fillStyle = dropG;
+  ctx.fillRect(300, by + 342, 1320, 180);
+  ctx.fillStyle = rgba(P.ink, 0.22);
   ctx.fillRect(300, by + 320, 1320, 22);
   // the verticals of the balcony
   ctx.strokeStyle = rgba(P.ink, 0.30);
@@ -518,20 +530,32 @@ registerScene('balcony', (g) => {
   ctx.globalAlpha = lP;
   ctx.font = face(600, 30, FONT_UI);
   ctx.fillStyle = P.ink;
-  ctx.fillText('what protects you now: §206(1)-(2) fiduciary duty + a voluntary disclosure template', 360, by + 160);
+  ctx.fillText('what protects you now: §206(1)-(2) fiduciary duty + a voluntary disclosure template', 360, by + 112);
   ctx.font = face(400, 25, FONT_MONO);
   ctx.fillStyle = P.inkSoft;
-  ctx.fillText('what was deleted: the independent fairness opinion (Aug 2023 rule → June 2024 vacatur)', 360, by + 196);
+  ctx.fillText('what was deleted: the independent fairness opinion (Aug 2023 rule → June 2024 vacatur)', 360, by + 148);
   ctx.restore();
-  // the fall line — dotted, subtle
-  ctx.setLineDash([6, 10]);
-  ctx.strokeStyle = rgba(P.seal, 0.5);
-  ctx.lineWidth = 2.5;
-  ctx.beginPath();
-  ctx.moveTo(700, by + 205);
-  ctx.lineTo(700, by + 380);
-  ctx.stroke();
-  ctx.setLineDash([]);
+  // the fall line — dotted, from the rail past the floor edge into the shadow, with a pen arrowhead
+  const flP = seg(g.gT, 2300, 3000, easeOutCubic);
+  if (flP > 0) {
+    ctx.save();
+    ctx.globalAlpha = flP;
+    ctx.setLineDash([6, 10]);
+    ctx.strokeStyle = rgba(P.seal, 0.6);
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.moveTo(700, by + 205);
+    ctx.lineTo(700, by + 205 + 300 * flP);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    if (flP >= 1) {
+      const ay = by + 505;
+      ctx.beginPath();
+      ctx.moveTo(700, ay); ctx.lineTo(689, ay - 16); ctx.moveTo(700, ay); ctx.lineTo(711, ay - 16);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
   sourceTag(ctx, 'SEC rule (Aug 2023) · Fifth Circuit vacatur (Jun 2024) · ILPA template (Jan 2026)', W);
   dustMotes(ctx, W, H, g.t, 8);
 });
@@ -560,7 +584,7 @@ registerScene('letterReturn', (g) => {
     ctx.globalAlpha = p;
     const ax = sx + sheetW + 90, ay = sy + 60 + i * 100;
     // the connector
-    penTrail(ctx, [[sx + sheetW - 10, sy + 150 + i * 60], [ax - 14, ay + 24]], p, rgba(P.slate, 0.8), 2.4, 3);
+      penTrail(ctx, [[sx + sheetW + 12, sy + 150 + i * 60], [ax - 14, ay + 24]], p, rgba(P.slate, 0.8), 2.4, 3);
     ctx.fillStyle = P.slate;
     ctx.beginPath(); ctx.arc(ax + 6, ay + 18, 8, 0, Math.PI * 2); ctx.fill();
     ctx.font = face(600, 27, FONT_MONO);
@@ -578,7 +602,7 @@ registerScene('letterReturn', (g) => {
   ctx.font = face(600, 46, FONT_DISPLAY);
   ctx.fillStyle = P.seal;
   ctx.textAlign = 'center';
-  ctx.fillText('The default answer — silence — is the one the structure is built to receive.', W / 2, 724);
+  fitText(ctx, 'The default answer — silence — is the one the structure is built to receive.', W / 2, 724, 1300, 46, 600, FONT_DISPLAY, P.seal, 34);
   ctx.font = face(500, 34, FONT_DISPLAY);
   ctx.fillStyle = P.ink;
   ctx.fillText('You can still say yes. You will just know who needs to get paid, and when.', W / 2, 774);
@@ -598,16 +622,16 @@ registerScene('endCard', (g) => {
   ctx.save();
   ctx.globalAlpha = inP;
   ctx.fillStyle = P.seal;
-  ctx.fillRect(W / 2 - 210, 96, 26, 7);
+  ctx.fillRect(W / 2 - 210, 136, 26, 7);
   tracked(ctx, 30, 600, 0.24, FONT_MONO);
   ctx.fillStyle = P.ink;
-  ctx.fillText('THE DATA DESK', W / 2 - 170, 108);
+  ctx.fillText('THE DATA DESK', W / 2 - 170, 148);
   untrack(ctx);
   ctx.font = face(600, 54, FONT_DISPLAY);
-  ctx.fillText('The Fine Print · Film №11', W / 2 - 250, 180);
+  ctx.fillText('The Fine Print · Film №11', W / 2 - 250, 218);
   ctx.font = face(400, 26, FONT_MONO);
   ctx.fillStyle = P.inkSoft;
-  ctx.fillText('WHO OWNS YOUR WEALTH ADVISOR — THE PRIVATE-EQUITY CLOCK BEHIND THE LOGO', W / 2 - 420, 226);
+  ctx.fillText('WHO OWNS YOUR WEALTH ADVISOR — THE PRIVATE-EQUITY CLOCK BEHIND THE LOGO', W / 2 - 420, 262);
   ctx.restore();
 
   if (stage === 'intro') return;
@@ -643,7 +667,9 @@ registerScene('endCard', (g) => {
   ctx.fillStyle = P.inkSoft;
   c.lines2.forEach((l, i) => ctx.fillText(l, W / 2 - 500, 420 + c.lines.length * 48 + 16 + i * 48));
   // the question — highlighted
-  ctx.font = face(700, 42, FONT_DISPLAY);
+  let qs = 42;
+  ctx.font = face(700, qs, FONT_DISPLAY);
+  while (ctx.measureText(c.q).width > 1000 && qs > 30) { qs -= 2; ctx.font = face(700, qs, FONT_DISPLAY); }
   const qw = ctx.measureText(c.q).width;
   highlighter(ctx, W / 2 - 500 - 8, 610, qw + 16, 54, seg(g.gT, 700, 1400, easeOutCubic), P.highlight);
   ctx.fillStyle = P.seal;
@@ -656,7 +682,7 @@ registerScene('endCard', (g) => {
   ctx.globalAlpha = sp;
   ctx.font = face(500, 26, FONT_MONO);
   ctx.fillStyle = P.inkSoft;
-  ctx.fillText('the four dates: fund expiry · preferred hurdle · earnout window · next liquidity event', W / 2 - 480, 742);
+  fitText(ctx, 'the four dates: fund expiry · preferred hurdle · earnout window · next liquidity event', W / 2 - 480, 742, 1240, 26, 500, FONT_MONO, P.inkSoft, 20);
   // the strip
   ctx.strokeStyle = P.rule;
   ctx.lineWidth = 3;
@@ -679,10 +705,12 @@ registerScene('endCard', (g) => {
   ctx.font = face(400, 22, FONT_MONO);
   ctx.fillStyle = rgba(P.inkFaint, 0.9);
   ctx.textAlign = 'center';
-  ctx.fillText('sources: PwC · Echelon Partners · Mercer Capital · DeVoe & Company · Kitces.com · Preqin · Mayer Brown · ILPA · SEC · Hamilton Lane–Savant · LPL · Vanguard', W / 2, 950);
+    // the citations ride the director's screen-space source register (never in the caption band)
+    sourceTag(ctx, 'sources: PwC · Echelon Partners · Mercer Capital · DeVoe & Company · Kitces.com · Preqin', W);
+    sourceTag(ctx, 'Mayer Brown · ILPA · SEC · Hamilton Lane–Savant · LPL · Vanguard', W);
   ctx.textAlign = 'left';
   ctx.restore();
   dustMotes(ctx, W, H, g.t, 14);
 });
 
-void M; void evidenceNumeral; void rr; void FONT_UI; void drawFigure; void easeInOutSine; void microShake; void penTrail;
+void M; void evidenceNumeral; void rr; void FONT_UI; void easeInOutSine; void microShake; void penTrail;

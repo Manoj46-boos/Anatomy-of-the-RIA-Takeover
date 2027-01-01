@@ -10,6 +10,7 @@
 import { P, rgba, mixHex, rr, glowBlob } from './palette.ts';
 import { clamp01, easeOutCubic, easeInOutSine, easeOutBack, hash01, invLerp, seg, lerp } from './easing.ts';
 import { cam } from './camera.ts';
+import { state } from './layout.ts';
 import { createCanvas } from 'canvas';
 
 // ── the paper world ──────────────────────────────────────────────────────────
@@ -23,8 +24,12 @@ import { createCanvas } from 'canvas';
 export function paintPaper(
   ctx: CanvasRenderingContext2D, W: number, H: number,
   mood: 'paper' | 'law' | 'engine' | 'seal' | 'steel' | 'clock' | 'dark' = 'paper',
-  t = 0
+  t = 0,
+  par: { dx?: number; dy?: number } = {}
 ): void {
+  // the paper is the FAR layer: it follows the camera trucks at a third of the
+  // content's rate, so a truck reads as parallax rather than a sliding image
+  const px = (par.dx ?? 0) * 0.3, py = (par.dy ?? 0) * 0.3;
   // base wash
   const g = ctx.createLinearGradient(0, 0, 0, H);
   g.addColorStop(0, P.paperTop);
@@ -48,6 +53,8 @@ export function paintPaper(
     ctx.fillRect(0, 0, W, H);
   }
 
+  ctx.save();
+  ctx.translate(px, py);
   if (mood === 'dark') {
     // the sponsor's midnight study — deep walnut, never black
     const dg = ctx.createLinearGradient(0, 0, 0, H);
@@ -55,7 +62,7 @@ export function paintPaper(
     dg.addColorStop(0.7, '#231B14');
     dg.addColorStop(1, '#1C1610');
     ctx.fillStyle = dg;
-    ctx.fillRect(0, 0, W, H);
+    ctx.fillRect(-40, -40, W + 80, H + 80);
     // one lamp pool from the upper-left — warm, restrained
     glowBlob(ctx, W * 0.22, H * 0.2, W * 0.34, '#E8C98F', 0.10 + 0.02 * Math.sin(t / 2600));
   } else {
@@ -68,7 +75,7 @@ export function paintPaper(
     sh.addColorStop(0.55, rgba('#FFF7DF', 0.05 * breathe));
     sh.addColorStop(1, rgba('#FFF7DF', 0));
     ctx.fillStyle = sh;
-    ctx.fillRect(0, 0, W, H);
+    ctx.fillRect(-40, -40, W + 80, H + 80);
     ctx.restore();
 
     // the desk band — walnut with a lit crest (where paper meets wood)
@@ -78,24 +85,26 @@ export function paintPaper(
     dg.addColorStop(0.18, P.desk);
     dg.addColorStop(1, '#241B12');
     ctx.fillStyle = dg;
-    ctx.fillRect(0, bandTop, W, H - bandTop);
+    ctx.fillRect(-40, bandTop, W + 80, H - bandTop + 40);
     // the desk's lit front edge
     const eg = ctx.createLinearGradient(0, bandTop, 0, bandTop + 10);
     eg.addColorStop(0, rgba('#D9B98A', 0.34));
     eg.addColorStop(1, rgba('#D9B98A', 0));
     ctx.fillStyle = eg;
-    ctx.fillRect(0, bandTop, W, 10);
+    ctx.fillRect(-40, bandTop, W + 80, 10);
     // faint wood grain
     ctx.strokeStyle = rgba('#16100A', 0.22);
     ctx.lineWidth = 1.5;
     for (let i = 0; i < 9; i++) {
       const wy = bandTop + 18 + i * ((H - bandTop - 26) / 9) + hash01(i * 3.3) * 8;
       ctx.beginPath();
-      ctx.moveTo(0, wy);
-      ctx.bezierCurveTo(W * 0.3, wy + 3, W * 0.62, wy - 3, W, wy + 1);
+      ctx.moveTo(-40, wy);
+      ctx.bezierCurveTo(W * 0.3, wy + 3, W * 0.62, wy - 3, W + 40, wy + 1);
       ctx.stroke();
     }
   }
+  ctx.restore();
+  void easeOutCubic; void easeInOutSine; void easeOutBack; void invLerp; void mixHex;
 }
 
 /** paper grain — fibrous stock texture (deterministic; cached pattern) */
@@ -508,6 +517,13 @@ export function slabSide(
   pts: Array<[number, number]>, depth: number,
   topCol: string, sideCol: string
 ): void {
+  if (state.record && pts.length) {
+    const xs = pts.map((p) => p[0]), ys = pts.map((p) => p[1]);
+    const m = ctx.getTransform();
+    const a = m.a ?? m.m11, b = m.b ?? m.m12, c = m.c ?? m.m21, d = m.d ?? m.m22, e = m.e ?? m.m41, f = m.f ?? m.m42;
+    const q = [[Math.min(...xs), Math.min(...ys)], [Math.max(...xs), Math.max(...ys)]].map(([px, py]) => [a * px + c * py + e, b * px + d * py + f]);
+    state.rects.push({ x0: q[0][0], y0: q[0][1], x1: q[1][0], y1: q[1][1] });
+  }
   // top face
   ctx.fillStyle = topCol;
   ctx.beginPath();
@@ -542,19 +558,33 @@ export function actBreath(ctx: CanvasRenderingContext2D, W: number, H: number, t
   ctx.restore();
 }
 
-/** source tag — the evidence register's citation line (mono, bottom-right) */
+/** source tag — the evidence register's citation line (mono, bottom-right).
+ * Scenes call this inside the camera transform; it only RECORDS the text. The
+ * director draws the collected tags in screen space after the presenter, so a
+ * citation never slides under the 3D figure or off the right edge of the frame. */
 export function sourceTag(ctx: CanvasRenderingContext2D, text: string, W: number, y = 1006): void {
-  ctx.save();
-  ctx.font = `400 25px "IBM Plex Mono"`;
-  ctx.textAlign = 'right';
-  ctx.fillStyle = rgba(P.inkFaint, 0.9);
-  const w = ctx.measureText(text).width;
-  ctx.fillText(text, W - 64, y);
-  // the little evidence tick
-  ctx.fillStyle = rgba(P.gilt, 0.85);
-  ctx.fillRect(W - 64 - w - 18, y - 15, 6, 6);
-  ctx.textAlign = 'left';
-  ctx.restore();
+  void ctx; void W; void y;
+  if (!state.sources.includes(text)) state.sources.push(text);
+}
+
+/** draw the frame's source tags in screen space (called by the director) */
+export function drawSourceTags(ctx: CanvasRenderingContext2D, W: number): void {
+  let y = 1010;   // two lines fit between the caption band (≤ 962) and the progress rail (1052)
+  for (let i = state.sources.length - 1; i >= 0; i--) {
+    ctx.save();
+    ctx.font = `400 24px "IBM Plex Mono"`;
+    ctx.textAlign = 'right';
+    // the register sits on the walnut desk band: light ink on dark wood (contrast ≥ 4.5:1)
+    ctx.fillStyle = '#E6DAC0';
+    const text = state.sources[i];
+    const w = ctx.measureText(text).width;
+    ctx.fillText(text, W - 64, y);
+    ctx.fillStyle = rgba(P.giltBright, 0.95);
+    ctx.fillRect(W - 64 - w - 18, y - 15, 6, 6);
+    ctx.textAlign = 'left';
+    ctx.restore();
+    y -= 26;
+  }
 }
 
 export { invLerp, seg, mixHex, rr };

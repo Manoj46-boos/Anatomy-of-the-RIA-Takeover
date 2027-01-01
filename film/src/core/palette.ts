@@ -14,6 +14,7 @@
  * register). All OFL, bundled in assets/fonts.
  */
 
+import { recordRect, recordShape } from './layout.ts';
 import { registerFont } from 'canvas';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -120,6 +121,7 @@ export function mixHex(a: string, b: string, t: number): string {
 
 /** rounded rect path (caller fills/strokes) */
 export function rr(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number): void {
+  recordShape(ctx, x, y, w, h);
   const q = Math.min(r, w / 2, h / 2);
   ctx.beginPath();
   ctx.moveTo(x + q, y);
@@ -142,6 +144,7 @@ export function panel(
   opts: { r?: number; alpha?: number; border?: string; tint?: string; aged?: boolean } = {}
 ): void {
   const { r = 10, alpha = 1, border = P.hairline, tint, aged = false } = opts;
+  recordRect(ctx, x, y, w, h);
   ctx.save();
   ctx.globalAlpha = alpha;
   // warm shadow pool — two passes to the lower-right (light from upper-left)
@@ -225,6 +228,7 @@ export function chip(
   const { size = 30, padX = 20, padY = 11, bg = P.paperPanel, fg = P.ink, border = P.hairline, weight = 600, mono = false } = opts;
   tracked(ctx, size, weight, 0.08, mono ? FONT_MONO : FONT_UI);
   const tw = ctx.measureText(text).width;
+  recordRect(ctx, x, y - size - padY, tw + padX * 2, size + padY * 2);
   const w = tw + padX * 2, h = size + padY * 2;
   ctx.save();
   ctx.fillStyle = rgba(P.shadow, 0.10);

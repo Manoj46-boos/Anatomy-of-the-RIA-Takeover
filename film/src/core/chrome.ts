@@ -96,12 +96,14 @@ export function drawChapterCard(
     numeral: string; title: string; sub: string;
     tone: 'seal' | 'slate' | 'verdant' | 'gilt' | 'ink';
     t: number; durMs: number; act: number; totalActs: number;
+    /** the director clips the card to the page-turn fold — no alpha fade (no double exposure) */
+    wipe?: boolean;
   }
 ): void {
   const { numeral, title, sub, tone, t, durMs, act, totalActs } = opts;
   const inP = seg(t, 0, 520, easeOutCubic);
   const outP = seg(t, durMs - 420, durMs);
-  const alpha = Math.min(inP, 1 - outP * 0.9);
+  const alpha = opts.wipe ? 1 : Math.min(inP, 1 - outP * 0.9);
 
   ctx.save();
   ctx.globalAlpha = alpha;
@@ -156,9 +158,9 @@ export function drawChapterCard(
   ctx.strokeStyle = P.rule;
   ctx.lineWidth = 2;
   ctx.beginPath(); ctx.moveTo(W * 0.47, H * 0.47 + rows.length * 88); ctx.lineTo(W * 0.47 + 520, H * 0.47 + rows.length * 88); ctx.stroke();
-  ctx.font = `400 30px "IBM Plex Mono"`;
+  ctx.font = `400 28px "IBM Plex Mono"`;
   ctx.fillStyle = P.inkSoft;
-  ctx.fillText(sub, W * 0.47, H * 0.47 + rows.length * 88 + 46);
+  ctx.fillText(sub, W * 0.47, H * 0.47 + rows.length * 88 + 46, W - W * 0.47 - 120);
 
   // the wax seal — pressed when the card lands
   const sealP = seg(t, 240, 620);

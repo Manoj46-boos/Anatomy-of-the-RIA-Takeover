@@ -60,7 +60,7 @@ console.log(`timeline: ${(tl.durationMs / 60000).toFixed(1)} min · ${tl.beats.l
 
 // ── 2. the master audio (once for the whole film; segments trim it) ──
 const masterWav = path.join(BUILD, 'master.wav');
-if (!fs.existsSync(masterWav) || CUT === 'full') {
+if (!fs.existsSync(masterWav) || fs.statSync(masterWav).mtimeMs < fs.statSync(path.join(BUILD, 'tts', 'manifest.json')).mtimeMs) {
   console.log('mixing the master audio…');
   const voice = await decodeVoicePcm();
   // SFX events derived from the timeline (stamps, seals, dings, ticks)
@@ -156,6 +156,13 @@ for (let i = 0; i < segments.length; i++) {
 // ── 5. concat ──
 const listFile = path.join(OUT_DIR, 'concat.txt');
 fs.writeFileSync(listFile, parts.map((p) => `file '${p}'`).join('\n'));
+// a partial run (--from/--to) only produces the master when every segment file exists
+const missing = parts.filter((p) => !fs.existsSync(p));
+if (missing.length) {
+  console.log(`\nPARTIAL: ${parts.length - missing.length}/${parts.length} segments encoded; still to render: ${missing.map((p) => path.basename(p)).join(', ')}`);
+  console.log('re-run with the remaining --from/--to ranges (same --out), then with none to concat.');
+  process.exit(0);
+}
 const stamp = CUT === 'full' ? 'who-owns-your-wealth-advisor' : 'the-fine-print-screening';
 const finalName = `${stamp}-${FPS}fps.mp4`;
 const finalPath = path.join(FINAL_DIR, finalName);

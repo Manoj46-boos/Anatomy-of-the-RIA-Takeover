@@ -4,10 +4,11 @@
  * ledger rows, bracket pointers. Premium print grammar, not UI chrome.
  */
 
-import { P, rgba, panel, rr, face, FONT_DISPLAY, FONT_MONO, FONT_UI, mixHex, untrack, tracked } from '../core/palette.ts';
+import { P, rgba, panel, rr, face, fitText, FONT_DISPLAY, FONT_MONO, FONT_UI, mixHex, untrack, tracked } from '../core/palette.ts';
 import { clamp01, easeOutCubic, seg, countUp, microShake, stampPress } from '../core/easing.ts';
 import { inkDrawOn, impactRing, highlighter, stampSlam } from '../core/vfx.ts';
 import type { SceneCtx } from '../core/registry.ts';
+import { state as layoutState, TITLE_MAX_W, recordRect } from '../core/layout.ts';
 
 // ── kicker + title header (every scene opens the same way) ──────────────────
 export function sceneHead(
@@ -15,7 +16,12 @@ export function sceneHead(
   kicker: string, title: string,
   opts: { tone?: 'seal' | 'slate' | 'verdant' | 'gilt' | 'ink'; x?: number; y?: number; titleSize?: number; maxW?: number } = {}
 ): number {
-  const { tone = 'seal', x = s.W * 0.5, y = 118, titleSize = 62, maxW = s.W - 340 } = opts;
+  // y is floored at 140: the camera push (≤ 1.09×) lifts the kicker ~35 px, and the
+  // screen-space masthead occupies y 56–98 — anything lower collides with it.
+  const { tone = 'seal', x = s.W * 0.5, titleSize = 62 } = opts;
+  // with the presenter on, the content column is narrower: titles wrap inside it
+  const maxW = layoutState.presenter ? Math.min(opts.maxW ?? TITLE_MAX_W, TITLE_MAX_W) : (opts.maxW ?? s.W - 340);
+  const y = Math.max(160, (opts.y ?? 160));   // below the masthead strip under the strongest camera push
   const inP = seg(s.gT, 80, 560, easeOutCubic);
   ctx.save();
   ctx.globalAlpha = inP;
@@ -53,7 +59,7 @@ export function evidenceNumeral(
   ctx: CanvasRenderingContext2D, s: SceneCtx,
   x: number, y: number,
   value: string, label: string,
-  opts: { size?: number; tone?: 'seal' | 'slate' | 'verdant' | 'gilt' | 'ink'; t0?: number; align?: CanvasTextAlign; source?: string; labelSize?: number } = {}
+  opts: { size?: number; tone?: 'seal' | 'slate' | 'verdant' | 'gilt' | 'ink'; t0?: number; align?: CanvasTextAlign; source?: string; labelSize?: number; labelMaxW?: number } = {}
 ): void {
   const { size = 150, tone = 'seal', t0 = 300, align = 'left', source, labelSize = 30 } = opts;
   const p = countUp(s.gT, t0, 950);
@@ -70,11 +76,12 @@ export function evidenceNumeral(
   // label
   ctx.font = face(600, labelSize, FONT_UI);
   ctx.fillStyle = P.inkSoft;
-  ctx.fillText(label, x, y + 40);
+  if (opts.labelMaxW) fitText(ctx, label, x, y + 46, opts.labelMaxW, labelSize, 600, FONT_UI, P.inkSoft, 18);
+  else ctx.fillText(label, x, y + 46);
   if (source) {
     ctx.font = face(400, 24, FONT_MONO);
     ctx.fillStyle = rgba(P.inkFaint, 0.95);
-    ctx.fillText(source, x, y + 74);
+    ctx.fillText(source, x, y + 88);
   }
   ctx.textAlign = 'left';
   ctx.restore();
@@ -173,6 +180,7 @@ export function evidenceChip(
   ctx.fillStyle = rgba(P.paperPanel, 0.92);
   rr(ctx, x, y, w, size + 22, 6);
   ctx.fill();
+  recordRect(ctx, x, y, w, size + 22);
   ctx.strokeStyle = rgba(P.hairline, 0.9);
   ctx.lineWidth = 1.5;
   ctx.stroke();

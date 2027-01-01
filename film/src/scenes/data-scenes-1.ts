@@ -8,7 +8,7 @@
  */
 
 import { registerScene } from '../core/registry.ts';
-import { P, rgba, panel, rr, face, FONT_DISPLAY, FONT_MONO, FONT_UI, mixHex } from '../core/palette.ts';
+import { P, rgba, panel, rr, face, fitText, wrap, FONT_DISPLAY, FONT_MONO, FONT_UI, mixHex } from '../core/palette.ts';
 import { clamp01, seg, easeOutCubic, easeInOutSine, countUp, microShake, lerp, spring } from '../core/easing.ts';
 import { inkDrawOn, sourceTag, dustMotes, slabSide, penTrail, impactRing, highlighter } from '../core/vfx.ts';
 import { sceneHead, evidenceNumeral, statBar, penArrow, evidenceChip, evidencePanel } from './kit.ts';
@@ -31,15 +31,15 @@ registerScene('scaleNumbers', (g) => {
     ctx.globalAlpha = stripP;
     const bx = W * 0.5 - 480, bw = 900, bh = 26;
     ctx.fillStyle = rgba(P.paperDeep as string, 0.8);
-    rr(ctx, bx, 560, bw, bh, bh / 2); ctx.fill();
+    rr(ctx, bx, 592, bw, bh, bh / 2); ctx.fill();
     ctx.fillStyle = P.seal;
-    rr(ctx, bx, 560, bw * 0.89 * stripP, bh, bh / 2); ctx.fill();
+    rr(ctx, bx, 592, bw * 0.89 * stripP, bh, bh / 2); ctx.fill();
     ctx.font = face(600, 26, FONT_MONO);
     ctx.fillStyle = P.ink;
-    ctx.fillText('89%', bx + bw + 26, 583);
+    ctx.fillText('89%', bx + bw + 26, 615);
     ctx.font = face(400, 23, FONT_MONO);
     ctx.fillStyle = P.inkSoft;
-    ctx.fillText('107 PE-backed · 13 other', bx, 640);
+    ctx.fillText('107 PE-backed · 13 other', bx, 646);
     ctx.restore();
     // the record line lands second
     const recP = seg(g.gT, 1800, 2600, easeOutCubic);
@@ -67,7 +67,7 @@ registerScene('scaleNumbers', (g) => {
   const dp = seg(g.gT, 800, 1800, easeOutCubic);
   ctx.save();
   ctx.globalAlpha = dp;
-  const dy0 = 540;
+  const dy0 = 596;
   // investor level
   panel(ctx, W * 0.5 - 460, dy0, 920, 92, { tint: rgba(P.gilt, 0.10) });
   ctx.font = face(600, 28, FONT_UI);
@@ -92,7 +92,7 @@ registerScene('scaleNumbers', (g) => {
   ctx.font = face(500, 36, FONT_DISPLAY);
   ctx.fillStyle = P.ink;
   ctx.textAlign = 'center';
-  ctx.fillText('None of it passes through your desk. All of it resets the clock above it.', W / 2, 762);
+  ctx.fillText('None of it passes through your desk. All of it resets the clock above it.', W / 2, 272);
   ctx.textAlign = 'left';
   ctx.restore();
   sourceTag(ctx, 'Echelon Partners (Q1-2026) · InvestmentNews · 401(k) Specialist', W);
@@ -176,6 +176,8 @@ registerScene('capStack', (g) => {
         ];
         slabSide(ctx, pts, depth, sl0.top, sl0.side);
         slabLabel(ctx, sl0, cx - slabW / 2, yPref - (sl0.h * grow0) / 2, yPref - sl0.h * grow0);
+        // re-paint the advisor's label (the debt slab above it was drawn afterwards)
+        if (grow1 > 0) slabLabel(ctx, slabs[2], cx - slabW / 2, yAdvisor - (slabs[2].h * grow1) / 2, yAdvisor - slabs[2].h * grow1);
         // the 12% compounding curve — drawn on the preferred slab's face
         if (stage !== 'build' || grow0 >= 1) {
           drawCompoundingCurve(ctx, g, cx + slabW / 2 + 60, yPref, stage);
@@ -184,16 +186,20 @@ registerScene('capStack', (g) => {
       topY = yPref - slabs[0].h;
     } else {
       // hurdle/meaning: full stack steady, focus moves
+      // SAME ORDER AS THE BUILD: advisor (bottom) → debt → preferred (top).
       let yy = baseY;
-      for (const sl of slabs) {
+      let advisorTop = 0;
+      for (const sl of [...slabs].reverse()) {
         const pts: Array<[number, number]> = [
           [cx - slabW / 2, yy], [cx + slabW / 2, yy], [cx + slabW / 2, yy - sl.h], [cx - slabW / 2, yy - sl.h],
         ];
         slabSide(ctx, pts, depth, sl.top, sl.side);
-        slabLabel(ctx, sl, cx - slabW / 2, yy - sl.h / 2, yy - sl.h);
+        if (sl.isAdvisor) advisorTop = yy - sl.h; else slabLabel(ctx, sl, cx - slabW / 2, yy - sl.h / 2, yy - sl.h);
         yy = yy - sl.h - 8;
       }
       topY = yy + 8;
+      // the advisor's label rides ABOVE its slab and is painted LAST so nothing covers it
+      slabLabel(ctx, slabs[2], cx - slabW / 2, advisorTop + slabs[2].h / 2, advisorTop);
       if (stage === 'hurdle') {
         drawCompoundingCurve(ctx, g, cx + slabW / 2 + 60, baseY - slabs[2].h - 8 - slabs[1].h - 8, stage);
       }
@@ -218,7 +224,7 @@ registerScene('capStack', (g) => {
       ctx.restore();
       ctx.font = face(500, 25, FONT_MONO);
       ctx.fillStyle = P.seal;
-      ctx.fillText('your advisor\u2019s payout', ax + 18, baseY - 152);
+      fitText(ctx, 'your advisor\u2019s payout', ax + 18, baseY - 86, 1800 - (ax + 18), 26, 600, FONT_UI, P.ink, 18);
       if (ap >= 0.999 && stage === 'hurdle') {
         // the STOP — the hurdle wall
         const wp = seg(g.gT, arrowT0 + 1300, arrowT0 + 1700);
@@ -229,7 +235,7 @@ registerScene('capStack', (g) => {
           ctx.fillRect(cx - slabW / 2 - 30, stopY, slabW + 60, 12);
           ctx.font = face(700, 30, FONT_UI);
           ctx.fillStyle = P.seal;
-          ctx.fillText('STOPS HERE — the preferred must be paid first', cx - slabW / 2, stopY - 16);
+          ctx.fillText('STOPS HERE — the preferred must be paid first', cx - slabW / 2, prefBottomY - slabs[0].h - 14);
           ctx.restore();
           impactRing(ctx, ax, stopY + 10, g.t, arrowT0 + 1300, P.seal, 140, 4);
         }
@@ -245,7 +251,7 @@ registerScene('capStack', (g) => {
     ctx.font = face(500, 38, FONT_DISPLAY);
     ctx.fillStyle = P.ink;
     ctx.textAlign = 'center';
-    const my = stage === 'hurdle' ? 350 : 640;
+      const my = 300;
     ctx.fillText('A piece of paper whose value depends on a hurdle', W / 2, my);
     ctx.fillText('set by someone you have never met.', W / 2, my + 50);
     ctx.textAlign = 'left';
@@ -256,7 +262,7 @@ registerScene('capStack', (g) => {
 });
 
 function slabLabel(ctx: CanvasRenderingContext2D, sl: { label: string; sub: string; isAdvisor?: boolean }, x: number, midY: number, topY?: number): void {
-  if (sl.isAdvisor && topY !== undefined) {
+  if (false && sl.isAdvisor && topY !== undefined) { // label now sits INSIDE the slab like the others (the space above it is the next slab)
     // the annotated-figure read: the advisor's label rides ABOVE its slab
     // with a leader tick — the caption band can never cover it
     ctx.font = face(700, 30, FONT_UI);
@@ -327,7 +333,7 @@ registerScene('feePipe', (g) => {
   const midY = 560;
   // the client's fee drops down the pipe
   const clientX = W * 0.5 - 520;
-  const firmX = W * 0.5 - 60;
+  const firmX = W * 0.5 - 100;
   const flowP = seg(g.gT, 400, 1600, easeOutCubic);
 
   // the client chip
@@ -354,7 +360,7 @@ registerScene('feePipe', (g) => {
   ctx.fillText('THE FIRM', firmX + 34, fy + 74);
   ctx.font = face(400, 22, FONT_MONO);
   ctx.fillStyle = rgba('#FCF9F1', 0.85);
-  ctx.fillText('recurring fees, levered', firmX + 34, fy + 110);
+  fitText(ctx, 'recurring fees, levered', firmX + 34, fy + 110, fw - 60, 22, 400, FONT_MONO, rgba('#FCF9F1', 0.85), 15);
   ctx.restore();
 
   // the fee trail: client → firm
@@ -371,17 +377,15 @@ registerScene('feePipe', (g) => {
     const outs = [
       { label: 'DEBT SERVICE', sub: 'the loan gets paid first', y: fy - 46, tone: P.gilt },
       { label: 'PREFERRED ACCRUAL', sub: '12% compounding, every quarter', y: midY + 0, tone: P.seal },
-      { label: 'RESIDUAL', sub: 'what remains, if anything', y: fy + fh + 40, tone: P.inkSoft },
+      { label: 'RESIDUAL', sub: 'what remains, if anything', y: fy + fh + 16, tone: P.inkSoft },
     ];
     for (const o of outs) {
       const p = clamp01(splitP * 1.2);
-      penTrail(ctx, [[firmX + fw + 24, midY], [firmX + fw + 150, o.y], [firmX + fw + 320, o.y]], p, rgba(o.tone, 0.9), 3.6, 4);
+      penTrail(ctx, [[firmX + fw + 24, midY], [firmX + fw + 100, o.y], [firmX + fw + 180, o.y]], p, rgba(o.tone, 0.9), 3.6, 4);
       ctx.font = face(600, 26, FONT_UI);
       ctx.fillStyle = o.tone;
-      ctx.fillText(o.label, firmX + fw + 336, o.y - 4);
-      ctx.font = face(400, 21, FONT_MONO);
-      ctx.fillStyle = P.inkSoft;
-      ctx.fillText(o.sub, firmX + fw + 336, o.y + 26);
+      fitText(ctx, o.label, firmX + fw + 196, o.y - 4, 300, 26, 600, FONT_UI, o.tone, 20);
+      fitText(ctx, o.sub, firmX + fw + 196, o.y + 26, 300, 21, 400, FONT_MONO, P.inkSoft, 14);
     }
     // the coupon verdict
     const vP = seg(g.gT, 1600, 2300, easeOutCubic);
@@ -390,9 +394,9 @@ registerScene('feePipe', (g) => {
     ctx.font = face(700, 44, FONT_DISPLAY);
     ctx.fillStyle = P.ink;
     ctx.textAlign = 'center';
-    ctx.fillText('Your fee is no longer compensation for advice.', W / 2, 726);
+    ctx.fillText('Your fee is no longer compensation for advice.', W / 2, 748);
     ctx.fillStyle = P.seal;
-    ctx.fillText('It is the coupon on someone else\u2019s leverage.', W / 2, 776);
+    ctx.fillText('It is the coupon on someone else\u2019s leverage.', W / 2, 798);
     ctx.textAlign = 'left';
     ctx.restore();
   } else {
@@ -423,27 +427,56 @@ registerScene('considerationBars', (g) => {
     { label: 'ROLLOVER EQUITY', range: '15–25%', sub: 'shares instead of cash — gains deferred under IRC §721', frac: 0.20, tone: P.slate, t0: 700, bar: 0.34 },
     { label: 'EARNOUT', range: '10–20%', sub: 'a promise to pay more later, if certain things happen', frac: 0.15, tone: P.verdant, t0: 1150, bar: 0.22 },
   ];
-  const bx = W * 0.5 - 560, bw = 760;
-  rows.forEach((r, i) => {
-    const y = 330 + i * 190;
-    // the stacked fraction bar
-    statBar(ctx, g, bx, y, bw, 44, r.bar, r.t0, r.tone);
-    // the range numeral
-    evidenceNumeral(ctx, g, bx + bw + 60, y + 40, r.range, r.label, {
-      size: 76, tone: 'ink', t0: r.t0, align: 'left', labelSize: 26,
-    });
-    ctx.font = face(400, 24, FONT_MONO);
-    ctx.fillStyle = P.inkSoft;
-    ctx.fillText(r.sub, bx + bw + 60, y + 84);
+  const bx = W * 0.5 - 560, bw = 760, by = 452, bh = 64;
+  // ONE stacked bar — the three layers are shares of the same price and sum to the track length
+  let acc = 0;
+  rows.forEach((r) => {
+    const p = seg(g.gT, r.t0, r.t0 + 600, easeOutCubic);
+    if (p > 0) {
+      const sx = bx + bw * acc, sw = bw * r.frac;
+      ctx.save();
+      ctx.globalAlpha = p;
+      ctx.fillStyle = r.tone;
+      rr(ctx, sx + 1, by, Math.max(0, (sw - 2) * p), bh, 4);
+      ctx.fill();
+      ctx.restore();
+    }
+    acc += r.frac;
   });
-  // the annotation: the cash layer's borrowed mark
+  ctx.save();
+  ctx.strokeStyle = rgba(P.ink, 0.35);
+  ctx.lineWidth = 2;
+  rr(ctx, bx, by, bw, bh, 5);
+  ctx.stroke();
+  ctx.restore();
+  // the legend — one row per layer, in stack order
+  rows.forEach((r, i) => {
+    const p = seg(g.gT, r.t0 + 250, r.t0 + 800, easeOutCubic);
+    if (p <= 0) return;
+    const y = 612 + i * 76;
+    ctx.save();
+    ctx.globalAlpha = p;
+    ctx.fillStyle = r.tone;
+    ctx.fillRect(bx, y - 24, 22, 22);
+    ctx.font = face(700, 44, FONT_DISPLAY);
+    ctx.fillStyle = P.ink;
+    ctx.fillText(r.range, bx + 40, y);
+    ctx.font = face(600, 24, FONT_UI);
+    ctx.fillStyle = P.inkSoft;
+    ctx.fillText(r.label, bx + 215, y - 4);
+    ctx.font = face(400, 21, FONT_MONO);
+    ctx.fillStyle = P.inkSoft;
+    fitText(ctx, r.sub, bx + 215, y + 24, bw - 215, 21, 400, FONT_MONO, P.inkSoft, 15);
+    ctx.restore();
+  });
+  // the annotation: the cash layer's borrowed mark (above the cash segment)
   const markP = seg(g.gT, 1900, 2500, easeOutCubic);
   if (markP > 0) {
     ctx.save();
     ctx.globalAlpha = markP;
     ctx.font = face(500, 27, FONT_MONO);
     ctx.fillStyle = P.seal;
-    ctx.fillText('↑ the cash layer is the borrowed layer', bx + bw * 0.3, 320);
+    ctx.fillText('↑ the cash layer is the borrowed layer', bx + bw * 0.02, by - 26);
     ctx.restore();
   }
   sourceTag(ctx, 'DeVoe & Company 2025 Deal Book · Mercer Capital · IRC §721', W);
@@ -465,7 +498,7 @@ registerScene('multipleRamp', (g) => {
     ctx.beginPath(); ctx.moveTo(x0, gy); ctx.lineTo(x0 + w, gy); ctx.stroke();
     ctx.font = face(400, 22, FONT_MONO);
     ctx.fillStyle = P.inkFaint;
-    ctx.fillText(`${(6 + i * 2).toFixed(0)}×`, x0 - 52, gy + 8);
+    ctx.fillText(`${(6 + i * 2).toFixed(0)}×`, x0 - 30, gy + 8);
   }
   ctx.restore();
   // the ramp — the pen draws the line
@@ -489,13 +522,13 @@ registerScene('multipleRamp', (g) => {
   ctx.save();
   ctx.globalAlpha = endP;
   ctx.fillStyle = P.gilt;
-  ctx.fillText('11.6×', x0 + w - 60, y0 + 30);
+  ctx.fillText('11.6×', x0 + w - 120, y0 + 150);
   ctx.restore();
   // the EBITDA explainer chip
   const eP = seg(g.gT, 1800, 2400, easeOutCubic);
   ctx.save();
   ctx.globalAlpha = eP;
-  evidenceChip(ctx, 'EBITDA = operating profit before the accountants get clever', W * 0.5 - 380, 742, { tone: P.gilt, size: 26 });
+  evidenceChip(ctx, 'EBITDA = operating profit before the accountants get clever', W * 0.5 - 380, 792, { tone: P.gilt, size: 26 });
   ctx.restore();
   // the 12× line
   ctx.setLineDash([8, 10]);
@@ -506,7 +539,7 @@ registerScene('multipleRamp', (g) => {
   ctx.setLineDash([]);
   ctx.font = face(500, 24, FONT_MONO);
   ctx.fillStyle = P.seal;
-  ctx.fillText('the next buyer must be willing to pay 12×', x0 + w - 430, ty - 14);
+  ctx.fillText('the next buyer must be willing to pay 12×', x0 + 20, ty - 14);
   sourceTag(ctx, 'Mercer Capital RIA valuation updates · 2020 → 2025 medians', W);
 });
 
@@ -524,14 +557,14 @@ registerScene('rolloverCard', (g) => {
   ];
   const x0 = W * 0.5 - 520;
   items.forEach((it, i) => {
-    const y = 300 + i * 104;
+    const y = 278 + i * 88;
     const p = seg(g.gT, 200 + i * 260, 800 + i * 260, easeOutCubic);
     if (p <= 0) return;
     ctx.save();
     ctx.globalAlpha = p;
     // the numbered fold
     ctx.fillStyle = rgba(P.slate, 0.10);
-    rr(ctx, x0, y, 1040, 84, 8);
+    rr(ctx, x0, y, 1040, 74, 8);
     ctx.fill();
     ctx.fillStyle = P.slate;
     ctx.beginPath(); ctx.arc(x0 + 46, y + 42, 20, 0, Math.PI * 2); ctx.fill();
@@ -553,8 +586,8 @@ registerScene('rolloverCard', (g) => {
   ctx.font = face(500, 38, FONT_DISPLAY);
   ctx.fillStyle = P.ink;
   ctx.textAlign = 'center';
-  ctx.fillText('The founder is aligned — to the platform\u2019s exit,', W / 2, 712);
-  ctx.fillText('on the platform\u2019s terms, on the platform\u2019s timetable.', W / 2, 758);
+    ctx.fillText('The founder is aligned — to the platform\u2019s exit,', W / 2, 744);
+    ctx.fillText('on the platform\u2019s terms, on the platform\u2019s timetable.', W / 2, 790);
   ctx.textAlign = 'left';
   ctx.restore();
   sourceTag(ctx, 'Kitces.com · "Assessing Valuation and Illiquidity of an Acquirer\u2019s Equity" (2026)', W);
@@ -613,13 +646,15 @@ registerScene('earnoutMeters', (g) => {
     ctx.restore();
   });
   // the subs under the dials
-  ctx.save();
-  ctx.globalAlpha = seg(g.gT, 1100, 1700, easeOutCubic);
-  ctx.font = face(400, 24, FONT_MONO);
-  ctx.fillStyle = P.inkSoft;
-  ctx.fillText('keep clients intact through the transition', meters[0].x + 20, 690);
-  ctx.fillText('net new assets or recurring revenue', meters[1].x + 20, 690);
-  ctx.restore();
+  if (stage !== 'rotate') {
+    ctx.save();
+    ctx.globalAlpha = seg(g.gT, 1100, 1700, easeOutCubic);
+    ctx.font = face(400, 24, FONT_MONO);
+    ctx.fillStyle = P.inkSoft;
+    ctx.fillText('keep clients through the transition', meters[0].x + 20, 690);
+    ctx.fillText('net new assets or recurring revenue', meters[1].x + 20, 690);
+    ctx.restore();
+  }
 
   if (stage === 'rotate') {
     // the probability-weighted dollar comparison
@@ -629,18 +664,17 @@ registerScene('earnoutMeters', (g) => {
     ctx.font = face(600, 34, FONT_UI);
     ctx.fillStyle = P.ink;
     ctx.fillText('A dollar of RETENTION is worth more than a dollar of GROWTH —', W * 0.5 - 560, 700);
-    ctx.fillText('keeping a client is predictable; winning one is not.', W * 0.5 - 560, 742);
+    ctx.fillText('keeping a client is predictable; winning one is not.', W * 0.5 - 560, 738);
     ctx.restore();
-    // the two dollar bills
-    
+    // the two dollar bills — one row, then ONE short line (was 5 stacked lines)
     ctx.font = face(700, 40, FONT_DISPLAY);
     ctx.fillStyle = P.verdant;
-    ctx.fillText('retention $1.00', W * 0.5 - 560, 780);
+    ctx.fillText('retention $1.00', W * 0.5 - 560, 786);
     ctx.fillStyle = P.slate;
-    ctx.fillText('growth ≈$0.55', W * 0.5 - 240, 780);
-    ctx.font = face(500, 26, FONT_MONO);
+    ctx.fillText('growth ≈$0.55', W * 0.5 - 240, 786);
+    ctx.font = face(500, 24, FONT_MONO);
     ctx.fillStyle = P.seal;
-    ctx.fillText('year 1–2: paid to KEEP you → year 3+: paid to GATHER — sometimes into the platform\u2019s own products', W * 0.5 - 560, 762);
+    ctx.fillText('year 1–2: paid to KEEP you · year 3+: paid to GATHER', W * 0.5 - 560, 824);
   }
   sourceTag(ctx, 'dossier earnout section · Mercer Capital · retention 12–24 mo · growth ≤ 3 yr', W);
 });
@@ -653,7 +687,7 @@ registerScene('growthPremium', (g) => {
 
   if (stage === 'premium') {
     // the 200% premium — two firm cards
-    const y0 = 330;
+    const y0 = 350;
     // without engine
     evidencePanel(ctx, g, W * 0.5 - 560, y0, 460, 300, {});
     ctx.font = face(700, 32, FONT_UI);
@@ -661,27 +695,27 @@ registerScene('growthPremium', (g) => {
     ctx.fillText('WITHOUT AN ENGINE', W * 0.5 - 520, y0 + 50);
     ctx.font = face(400, 24, FONT_MONO);
     ctx.fillStyle = P.inkSoft;
-    ctx.fillText('growth depends on the founder\u2019s charm', W * 0.5 - 520, y0 + 88);
+    wrap(ctx, 'growth depends on the founder\u2019s charm', 390, 22, 400, FONT_MONO).forEach((r, i) => ctx.fillText(r, W * 0.5 - 520, y0 + 88 + i * 30));
     ctx.font = face(400, 22, FONT_MONO);
     ctx.fillStyle = P.inkFaint;
     ctx.fillText('the peer multiple', W * 0.5 - 520, y0 + 220);
     // with engine
-    evidencePanel(ctx, g, W * 0.5 + 100, y0, 460, 300, { aged: true, tint: rgba(P.verdant, 0.06) });
+    evidencePanel(ctx, g, W * 0.5 + 100, y0, 460, 300, { aged: true, tint: mixHex(P.paperPanel, P.verdant, 0.16) });
     ctx.font = face(700, 32, FONT_UI);
     ctx.fillStyle = P.verdant;
     ctx.fillText('WITH A SYSTEM', W * 0.5 + 140, y0 + 50);
     ctx.font = face(400, 24, FONT_MONO);
     ctx.fillStyle = P.inkSoft;
-    ctx.fillText('strangers become clients without the founder in the room', W * 0.5 + 140, y0 + 88);
+    wrap(ctx, 'strangers become clients without the founder in the room', 390, 22, 400, FONT_MONO).forEach((r, i) => ctx.fillText(r, W * 0.5 + 140, y0 + 88 + i * 30));
     // the premium bridge
     const bp = seg(g.gT, 900, 1900, easeOutCubic);
     penArrow(ctx, W * 0.5 - 90, y0 + 150, W * 0.5 + 90, y0 + 150, bp, P.verdant, 5);
     ctx.save();
     ctx.globalAlpha = seg(g.gT, 1300, 1900, easeOutCubic);
-    ctx.font = face(800, 72, FONT_DISPLAY);
+    ctx.font = face(800, 64, FONT_DISPLAY);
     ctx.fillStyle = P.verdant;
     ctx.textAlign = 'center';
-    ctx.fillText('+200%', W / 2, y0 + 110);
+    ctx.fillText('+200%', W / 2, y0 - 36);
     ctx.font = face(400, 24, FONT_MONO);
     ctx.fillStyle = P.inkSoft;
     ctx.fillText('valuation premium · WealthManagement.com · Mercer Capital (2026)', W / 2, y0 + 320);
@@ -690,8 +724,8 @@ registerScene('growthPremium', (g) => {
   } else {
     // math — the turns of EBITDA
     const y0 = 340;
-    evidenceNumeral(ctx, g, W * 0.5 - 540, y0 + 120, '+1.0–1.5×', 'turns of EBITDA — growth >10% vs peers <3%', {
-      size: 100, tone: 'verdant', t0: 250, source: 'three-year organic growth, net of market movement',
+    evidenceNumeral(ctx, g, W * 0.5 - 540, y0 + 96, '+1.0–1.5×', 'turns of EBITDA — growth >10% vs peers <3%', {
+      size: 96, tone: 'verdant', t0: 250, source: 'three-year organic growth, net of market movement',
     });
     // the EV waterfall
     const wp = seg(g.gT, 700, 1800, easeOutCubic);
@@ -705,10 +739,10 @@ registerScene('growthPremium', (g) => {
     ctx.fillStyle = P.verdant;
     rr(ctx, bx + bw * 0.66 * wp, y0 + 220, bw * 0.15 * wp, bh, 10); ctx.fill();
     ctx.font = face(600, 27, FONT_UI);
-    ctx.fillStyle = P.ink;
+    ctx.fillStyle = '#FCF9F1';
     ctx.fillText('$3M EBITDA', bx + 20, y0 + 260);
     ctx.fillStyle = P.verdant;
-    ctx.fillText('+ $3–4.5M EV', bx + bw * 0.66 + 16, y0 + 260);
+    ctx.fillText('+ $3–4.5M EV', bx + bw + 24, y0 + 260);
     ctx.font = face(400, 23, FONT_MONO);
     ctx.fillStyle = P.inkSoft;
     ctx.fillText('created not by better advice — by a better sales machine', bx, y0 + 320);

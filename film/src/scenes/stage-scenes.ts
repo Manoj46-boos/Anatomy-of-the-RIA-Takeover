@@ -5,11 +5,12 @@
  */
 
 import { registerScene } from '../core/registry.ts';
-import { P, rgba, panel, rr, face, FONT_DISPLAY, FONT_MONO, FONT_UI, mixHex } from '../core/palette.ts';
+import { P, rgba, panel, rr, face, fitText, FONT_DISPLAY, FONT_MONO, FONT_UI, mixHex } from '../core/palette.ts';
 import { seg, easeOutCubic, clamp01, lerp, countUp } from '../core/easing.ts';
 import { inkDrawOn, sourceTag, dustMotes, slabSide, penTrail, highlighter, waxSeal } from '../core/vfx.ts';
 import { sceneHead, evidenceNumeral, statBar, evidenceChip, penArrow, evidencePanel } from './kit.ts';
-import { drawFigure, seatedPose, POSES } from '../core/figures-poses.ts';
+import { drawPresenter, loadAtlas } from '../core/figure3d.ts';
+import { PRESENTER_H } from '../core/presenter.ts';
 import type { SceneCtx } from '../core/registry.ts';
 
 // ── 1. THE HOST FRAME ────────────────────────────────────────────────────────
@@ -19,30 +20,9 @@ registerScene('hostFrame', (g) => {
   const headline = String(s.headline ?? '');
   const kick = String(s.kick ?? '');
 
-  // the figure — grounded on the desk line, left third
-  const groundY = H * 0.665;
-  drawFigure(ctx, {
-    char: 'advisor',
-    rig: 1.52,
-    gesture,
-    walk: null,
-    speaking: g.speaking,
-    wordTimes: g.wordTimes,
-    words: g.words,
-    t: g.t,
-    x: W * 0.225,
-    y: groundY,
-    expression: 'serious',
-  });
-  // the desk edge under the figure
-  ctx.save();
-  ctx.strokeStyle = rgba(P.ink, 0.45);
-  ctx.lineWidth = 4;
-  ctx.beginPath();
-  ctx.moveTo(W * 0.06, groundY + 22);
-  ctx.lineTo(W * 0.42, groundY + 22);
-  ctx.stroke();
-  ctx.restore();
+  // the figure is the director's 3D presenter (the lane, screen space); the scene's
+  // `gesture` prop is honoured by the presenter schedule (brace/think/shrug/present)
+  void gesture;
 
   // the headline — right two-thirds, display serif
   const hp = seg(g.gT, 160, 760, easeOutCubic);
@@ -61,7 +41,7 @@ registerScene('hostFrame', (g) => {
   let cur = '';
   for (const w of words) {
     const test = cur ? `${cur} ${w}` : w;
-    if (ctx.measureText(test).width > 900 && cur) { rows.push(cur); cur = w; } else cur = test;
+    if (ctx.measureText(test).width > 760 && cur) { rows.push(cur); cur = w; } else cur = test;
   }
   if (cur) rows.push(cur);
   rows.forEach((r, i) => {
@@ -83,18 +63,70 @@ registerScene('kitchenTable', (g) => {
   const stage = String(s.stage ?? 'arrive');
   sceneHead(ctx, g, 'ACT FOUR · WHERE OWNERSHIP ACTUALLY LANDS', 'It arrives at the kitchen table', { tone: 'verdant', titleSize: 56, y: 108 });
 
-  const groundY = H * 0.82;
-  // the table — walnut slab between the two figures
-  const tableY = groundY - 130;
-  slabSide(ctx, [[W * 0.18, tableY], [W * 0.82, tableY], [W * 0.82, tableY + 34], [W * 0.18, tableY + 34]], 18, mixHex(P.deskLit, '#FFFFFF', 0.14), mixHex(P.desk, '#000000', 0.2));
-  // two cups
-  for (const cupX of [W * 0.34, W * 0.62]) {
+  // the kitchen: two SEATED 3D figures (client left, advisor right) at a table whose
+  // top sits at their hands, legs down to the floor line
+  const floorY = 866;
+  const tableTop = 664, tableX0 = 600, tableX1 = 1360;   // the top meets the seated hands
+  const kk = PRESENTER_H / (loadAtlas().figureM * (loadAtlas().clips['seated'].h / loadAtlas().heightM));
+  const seated = (x: number, flip: boolean, alpha: number) => {
+    const meta = loadAtlas().clips['seated'];
+    const L = meta.frames;
+    const frame = 1 + (Math.floor((g.t / 1000) * 24) % L);
+    drawPresenter(ctx, { clip: 'seated', yaw: 0, frame, x, feetY: floorY, height: PRESENTER_H, flip, alpha });
+  };
+  // the platform layer slides in BEHIND the advisor — the visual thesis
+  if (stage === 'arrive') {
+    const layerP = seg(g.gT, 1500, 2600, easeOutCubic);
+    if (layerP > 0) {
+      ctx.save();
+      ctx.globalAlpha = layerP * 0.92;
+      const lx = lerp(1500, 1560, layerP);
+      const lw = 300, lh = 300;
+      ctx.fillStyle = rgba(P.slate, 0.16);
+      rr(ctx, lx - lw / 2, tableTop - lh, lw, lh, 10);
+      ctx.fill();
+      ctx.strokeStyle = rgba(P.slate, 0.75);
+      ctx.lineWidth = 3;
+      ctx.stroke();
+      ctx.font = face(700, 26, FONT_UI);
+      ctx.fillStyle = P.slate;
+      ctx.textAlign = 'center';
+      ctx.fillText('THE PLATFORM', lx, tableTop - lh + 40);
+      ctx.font = face(400, 21, FONT_MONO);
+      ctx.fillStyle = rgba(P.inkSoft, 0.95);
+      fitText(ctx, 'new product shelf', lx, tableTop - lh + 84, lw - 30, 21, 400, FONT_MONO, rgba(P.inkSoft, 0.95), 16);
+      fitText(ctx, 'new fee line', lx, tableTop - lh + 116, lw - 30, 21, 400, FONT_MONO, rgba(P.inkSoft, 0.95), 16);
+      fitText(ctx, 'a new voice on the phone', lx, tableTop - lh + 148, lw - 30, 21, 400, FONT_MONO, rgba(P.inkSoft, 0.95), 16);
+      ctx.textAlign = 'left';
+      ctx.restore();
+    }
+  }
+  // the figures (behind the table)
+  seated(760, false, 1);            // the client
+  seated(1200, true, 1);            // the advisor (mirrored breathing)
+  void kk;
+  // the table — a walnut top with a lit front edge and four legs to the floor
+  ctx.save();
+  ctx.fillStyle = mixHex(P.deskLit, '#FFFFFF', 0.14);
+  rr(ctx, tableX0, tableTop - 14, tableX1 - tableX0, 14, 4);
+  ctx.fill();                                        // the top surface seen from above
+  ctx.fillStyle = mixHex(P.desk, '#000000', 0.2);
+  ctx.fillRect(tableX0, tableTop, tableX1 - tableX0, 26);   // the edge
+  ctx.fillStyle = rgba('#D9B98A', 0.4);
+  ctx.fillRect(tableX0, tableTop - 14, tableX1 - tableX0, 3);
+  ctx.fillStyle = mixHex(P.desk, '#000000', 0.35);
+  for (const lx of [tableX0 + 26, tableX1 - 54]) {
+    ctx.fillRect(lx, tableTop + 26, 28, floorY - tableTop - 26);
+  }
+  ctx.restore();
+  // two cups standing on the table
+  for (const cupX of [900, 1060]) {
     ctx.save();
     ctx.fillStyle = '#FCF9F1';
     ctx.strokeStyle = rgba(P.ink, 0.6);
     ctx.lineWidth = 2.4;
     ctx.beginPath();
-    rr(ctx, cupX - 22, tableY - 40, 44, 40, 6);
+    rr(ctx, cupX - 22, tableTop - 14 - 40, 44, 40, 6);
     ctx.fill(); ctx.stroke();
     // the steam — two drifting curls
     ctx.strokeStyle = rgba(P.inkSoft, 0.35);
@@ -103,56 +135,18 @@ registerScene('kitchenTable', (g) => {
       const ph = ((g.t / 1600) + k * 0.5) % 1;
       ctx.globalAlpha = (1 - ph) * 0.5;
       ctx.beginPath();
-      ctx.moveTo(cupX - 8 + k * 16, tableY - 44 - ph * 34);
-      ctx.quadraticCurveTo(cupX - 2 + k * 16 + Math.sin(ph * 6) * 6, tableY - 58 - ph * 34, cupX - 8 + k * 16, tableY - 70 - ph * 34);
+      ctx.moveTo(cupX - 8 + k * 16, tableTop - 14 - 44 - ph * 34);
+      ctx.quadraticCurveTo(cupX - 2 + k * 16 + Math.sin(ph * 6) * 6, tableTop - 14 - 58 - ph * 34, cupX - 8 + k * 16, tableTop - 14 - 70 - ph * 34);
       ctx.stroke();
     }
     ctx.restore();
   }
-  // the client (left) — seated
-  drawFigure(ctx, {
-    char: 'client', rig: 1.3, gesture: 'idle', walk: null, speaking: false,
-    t: g.t + 2000, x: W * 0.27, y: groundY, expression: 'concerned',
-  });
-  if (stage === 'arrive') {
-    // the platform layer slides in BEHIND the advisor — the visual thesis
-    const layerP = seg(g.gT, 1500, 2600, easeOutCubic);
-    if (layerP > 0) {
-      ctx.save();
-      ctx.globalAlpha = layerP * 0.92;
-      const lx = lerp(W * 0.58, W * 0.60, layerP);
-      const lw = 300, lh = 330;
-      ctx.fillStyle = rgba(P.slate, 0.16);
-      rr(ctx, lx - lw / 2, groundY - lh, lw, lh, 10);
-      ctx.fill();
-      ctx.strokeStyle = rgba(P.slate, 0.75);
-      ctx.lineWidth = 3;
-      ctx.stroke();
-      ctx.font = face(700, 26, FONT_UI);
-      ctx.fillStyle = P.slate;
-      ctx.textAlign = 'center';
-      ctx.fillText('THE PLATFORM', lx, groundY - lh + 40);
-      ctx.font = face(400, 21, FONT_MONO);
-      ctx.fillStyle = rgba(P.inkSoft, 0.95);
-      ctx.fillText('new product shelf', lx, groundY - lh + 78);
-      ctx.fillText('new fee line', lx, groundY - lh + 106);
-      ctx.fillText('a new voice on the phone', lx, groundY - lh + 134);
-      ctx.textAlign = 'left';
-      ctx.restore();
-    }
-  }
-  // the advisor (right) — seated, presenting
-  drawFigure(ctx, {
-    char: 'advisor', rig: 1.34, gesture: 'present', walk: null,
-    speaking: g.speaking, wordTimes: g.wordTimes, words: g.words,
-    t: g.t, x: W * 0.70, y: groundY, expression: 'serious',
-  });
   // the phone on the table — the new firm's logo
   const phP = seg(g.gT, 700, 1300, easeOutCubic);
   if (phP > 0) {
     ctx.save();
     ctx.globalAlpha = phP;
-    const px = W * 0.475, py = tableY - 8;
+    const px = 980, py = tableTop - 14;
     ctx.save();
     ctx.translate(px, py);
     ctx.rotate(-0.08);
@@ -174,10 +168,21 @@ registerScene('kitchenTable', (g) => {
     // the "NEW OWNER" tag
     ctx.font = face(500, 22, FONT_MONO);
     ctx.fillStyle = P.seal;
-    ctx.fillText('NEW LOGO ON THE PHONE', px + 60, py - 30);
+    ctx.textAlign = 'center';
+    // the label sits above the table with a dotted leader down to the phone — never over a figure
+    fitText(ctx, 'NEW LOGO ON THE PHONE', px, py - 236, 300, 22, 500, FONT_MONO, P.seal, 17);
+    ctx.textAlign = 'left';
+    ctx.textAlign = 'center';
+    ctx.setLineDash([4, 7]);
+    ctx.strokeStyle = rgba(P.seal, 0.55);
+    ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(px, py - 222); ctx.lineTo(px, py - 70); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.textAlign = 'left';
     ctx.restore();
   }
   sourceTag(ctx, 'the shelf · the fee · the person who answers the call', W);
+  void H; void slabSide; void dustMotes; void kk;
 });
 
 // ── 3. THE FUND CLOCK (act three's spine) ────────────────────────────────────
@@ -210,9 +215,9 @@ registerScene('fundClock', (g) => {
   ctx.fillText('FUND END', endX - 60, y - 62);
   ctx.restore();
   // vintage chips
-  for (const [vx, label] of [[x0 + 60, '2020'], [x0 + 200, '2021'], [x0 + 340, '2022']] as const) {
+  for (const [vx, label] of [[x0 + 40, '2020'], [x0 + 230, '2021'], [x0 + 420, '2022']] as const) {
     ctx.fillStyle = '#FCF9F1';
-    rr(ctx, vx, y + 12, 110, 30, 15);
+    rr(ctx, vx, y + 12, 176, 30, 15);
     ctx.fill();
     ctx.strokeStyle = rgba(P.ink, 0.4);
     ctx.lineWidth = 2;
@@ -236,7 +241,7 @@ registerScene('fundClock', (g) => {
     ctx.setLineDash([]);
     ctx.font = face(500, 24, FONT_MONO);
     ctx.fillStyle = P.slate;
-    ctx.fillText('the continuation vehicle\u2019s reset clock', endX + 20, y + 90);
+    ctx.fillText('the CV\u2019s reset clock', endX + 20, y + 92);
     ctx.restore();
   }
   ctx.restore();
@@ -246,7 +251,7 @@ registerScene('fundClock', (g) => {
   ctx.globalAlpha = lpP;
   ctx.font = face(400, 25, FONT_MONO);
   ctx.fillStyle = P.inkSoft;
-  ctx.fillText('the promise: return capital to the LPs — pensions · endowments · family offices', x0, y - 30);
+  ctx.fillText('the promise: return capital to the LPs — pensions · endowments · family offices', x0, y - 92);
   ctx.restore();
   // the verdict
   const vP = seg(g.gT, 2800, 3400, easeOutCubic);
@@ -325,7 +330,7 @@ registerScene('caseFile', (g) => {
   sceneHead(ctx, g, 'THE CASE FILE · PRIMARY DOCUMENTS ON SCREEN', `${sp.title} — ${sp.sub}`, { tone: sp.tone, titleSize: 50, y: 104, maxW: 1460 });
 
   // the folder spread
-  const fx = W * 0.5 - 500, fy = 262, fw = 1000, fh = 440;
+  const fx = W * 0.5 - 500, fy = 330, fw = 1000, fh = 400;
   // folder tab
   ctx.save();
   ctx.fillStyle = mixHex(P.paperDeep, '#FFFFFF', 0.1);
@@ -339,19 +344,20 @@ registerScene('caseFile', (g) => {
   ctx.fillText(sp.tab, fx + 62, fy - 8);
   ctx.restore();
   evidencePanel(ctx, g, fx, fy, fw, fh, { aged: true, tint: '#FBF6EA' });
-  // the ruled rows
+  // the ruled rows — their text never runs under the stamp, nor under the stamp's sub-label: it is centred on the
+  // stamp and can be wider than the stamp itself ("≈ $415M run-rate EBITDA"), so the reserve follows its real width
+  ctx.font = face(500, 20, FONT_MONO);
+  const stampReserve = 206 + Math.max(140, ctx.measureText(sp.stampSub).width / 2) + 14;   // stamp centre → its left edge → a 14 px gap
   sp.rows.forEach((row, i) => {
     const p = seg(g.gT, 250 + i * 280, 850 + i * 280, easeOutCubic);
     if (p <= 0) return;
     ctx.save();
     ctx.globalAlpha = p;
-    const y = fy + 70 + i * 92;
+    const y = fy + 58 + i * 86;
     ctx.font = face(600, 24, FONT_MONO);
     ctx.fillStyle = P[sp.tone];
     ctx.fillText(row[0], fx + 60, y);
-    ctx.font = face(500, 30, FONT_DISPLAY);
-    ctx.fillStyle = P.ink;
-    ctx.fillText(row[1], fx + 60, y + 40);
+    fitText(ctx, row[1], fx + 60, y + 40, fw - 60 - stampReserve, 30, 500, FONT_DISPLAY, P.ink, 20);   // never runs under the stamp or its sub-label
     ctx.strokeStyle = rgba(P.rule, 0.8);
     ctx.lineWidth = 1.6;
     ctx.beginPath(); ctx.moveTo(fx + 60, y + 54); ctx.lineTo(fx + fw - 60, y + 54); ctx.stroke();
@@ -375,7 +381,7 @@ registerScene('caseFile', (g) => {
       pr.landed = true;
     }
     ctx.save();
-    ctx.translate(fx + fw - 206, fy + 96);
+    ctx.translate(fx + fw - 206, fy + fh - 60);
     ctx.rotate(pr.rot * Math.PI / 180);
     ctx.scale(pr.scale, pr.scale);
     ctx.strokeStyle = rgba(P[sp.tone], pr.landed ? lerp(0.82, 1, pr.bleed) : 0.9);
@@ -390,7 +396,7 @@ registerScene('caseFile', (g) => {
     ctx.fillText(sp.stampSub, 0, 30);
     ctx.textAlign = 'left';
     ctx.restore();
-    waxSeal(ctx, fx + fw - 74, fy + fh - 52, 30, seg(g.gT, stT0 + 200, stT0 + 600), {});
+    waxSeal(ctx, fx + fw - 70, fy + 70, 30, seg(g.gT, stT0 + 200, stT0 + 600), {});
   }
   // the verdict
   const vP = seg(g.gT, stT0 + 500, stT0 + 1200, easeOutCubic);
@@ -399,7 +405,7 @@ registerScene('caseFile', (g) => {
   ctx.font = face(600, 40, FONT_DISPLAY);
   ctx.fillStyle = P.ink;
   ctx.textAlign = 'center';
-  ctx.fillText(sp.verdict, W / 2, 764);
+  fitText(ctx, sp.verdict, W / 2, 780, 1150, 40, 600, FONT_DISPLAY, P.ink, 30);
   ctx.textAlign = 'left';
   ctx.restore();
   sourceTag(ctx, sp.src, W);
@@ -413,7 +419,7 @@ registerScene('ownershipClock', (g) => {
   sceneHead(ctx, g, 'THE OWNERSHIP CLOCK · A 10-MINUTE OWNERSHIP DUE-DILIGENCE TABLE', 'Four dates that decide your advisor\u2019s next move', { tone: 'slate', titleSize: 50, y: 102, maxW: 1440 });
 
   // the unrolled clock band — a horizontal axis with four stations
-  const x0 = W * 0.5 - 620, x1 = W * 0.5 + 620, y = 336;
+  const x0 = W * 0.5 - 540, x1 = W * 0.5 + 540, y = 366;
   inkDrawOn(ctx, seg(g.gT, 150, 800, easeOutCubic), x0, y, x1 - x0, 8, (c) => {
     c.beginPath(); c.moveTo(0, 0); c.lineTo(x1 - x0, 0);
   }, { col: P.ink, lw: 4.5, dir: 'ltr' });
@@ -491,7 +497,7 @@ registerScene('ownershipClock', (g) => {
       ctx.font = face(600, 40, FONT_DISPLAY);
       ctx.fillStyle = P.ink;
       const q = st.q.replace(/"/g, '');
-      ctx.fillText('\u201C' + q + '\u201D', cx + 44, cy + 112);
+      fitText(ctx, '\u201C' + q + '\u201D', cx + 44, cy + 112, cw - 88, 40, 600, FONT_DISPLAY, P.ink, 28);
       ctx.font = face(600, 19, FONT_MONO);
       ctx.fillStyle = P.seal;
       ctx.fillText('RED FLAG', cx + 44, cy + 164);
@@ -515,11 +521,11 @@ registerScene('ownershipClock', (g) => {
   ctx.globalAlpha = seg(g.gT, 400, 1200, easeOutCubic);
   ctx.strokeStyle = rgba(P.rule, 0.8);
   ctx.lineWidth = 2;
-  rr(ctx, x0 - 40, 210, x1 - x0 + 80, 520, 4);
+  rr(ctx, x0 - 40, 240, x1 - x0 + 80, 500, 4);
   ctx.stroke();
   ctx.font = face(500, 21, FONT_MONO);
   ctx.fillStyle = P.inkFaint;
-  ctx.fillText('THE OWNERSHIP CLOCK — one page · four dates · four questions · four red flags', x0 - 24, 232);
+  ctx.fillText('THE OWNERSHIP CLOCK — one page · four dates · four questions · four red flags', x0 - 24, 262);
   ctx.restore();
   sourceTag(ctx, 'Preqin · Mayer Brown · Kitces.com · Mercer Capital · Echelon · Advisers Act §205(a)(2)', W);
   dustMotes(ctx, W, H, g.t, 10);
@@ -558,7 +564,7 @@ registerScene('clockHowTo', (g) => {
     ctx.globalAlpha = p;
     ctx.font = face(500, 31, FONT_DISPLAY);
     ctx.fillStyle = P.ink;
-    ctx.fillText(it, fx + 50, fy + 72 + i * 78);
+    fitText(ctx, it, fx + 50, fy + 72 + i * 78, fw - 100, 31, 500, FONT_DISPLAY, P.ink, 24);
     // the pen answer-line
     ctx.strokeStyle = rgba(P.inkFaint, 0.8);
     ctx.lineWidth = 2;
@@ -596,7 +602,7 @@ registerScene('clockHowTo', (g) => {
     ctx.font = face(400, 22, FONT_MONO);
     ctx.fillStyle = P.inkSoft;
     ctx.textAlign = 'center';
-    ctx.fillText(mk[0], mx, py - 18);
+    fitText(ctx, mk[0], mx, py + 34 + (i % 2) * 34, 300, 22, 400, FONT_MONO, P.inkSoft, 17);
     ctx.textAlign = 'left';
     ctx.restore();
   });
@@ -605,7 +611,7 @@ registerScene('clockHowTo', (g) => {
   ctx.font = face(600, 38, FONT_DISPLAY);
   ctx.fillStyle = P.ink;
   ctx.textAlign = 'center';
-  ctx.fillText('A schedule of the pressures acting on your relationship.', W / 2, 770);
+  ctx.fillText('A schedule of the pressures acting on your relationship.', W / 2, 730);
   ctx.textAlign = 'left';
   ctx.restore();
   void penTrail; void countUp;

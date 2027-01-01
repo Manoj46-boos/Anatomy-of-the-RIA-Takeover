@@ -6,7 +6,7 @@
  */
 
 import { registerScene } from '../core/registry.ts';
-import { P, rgba, panel, rr, face, FONT_DISPLAY, FONT_MONO, FONT_UI, mixHex } from '../core/palette.ts';
+import { P, rgba, panel, rr, face, fitText, wrap, FONT_DISPLAY, FONT_MONO, FONT_UI, mixHex } from '../core/palette.ts';
 import { seg, easeOutCubic, clamp01, lerp, countUp } from '../core/easing.ts';
 import { inkDrawOn, sourceTag, dustMotes, slabSide, penTrail, highlighter } from '../core/vfx.ts';
 import { sceneHead, evidenceNumeral, statBar, penArrow, evidenceChip, ledgerRow, evidencePanel } from './kit.ts';
@@ -30,8 +30,9 @@ registerScene('cvFlow', (g) => {
   ctx.fillText('OLD FUND', oldX + 36, y + 66);
   ctx.font = face(400, 18, FONT_MONO);
   ctx.fillStyle = rgba('#FCF9F1', 0.94);
+  ctx.font = face(400, 15, FONT_MONO);
   ctx.fillText('vintage 2020–22 · near term-end', oldX + 36, y + 100);
-  ctx.fillText('LPs: pensions · endowments', oldX + 36, y + 126);
+  ctx.fillText('LPs: pensions · endowments', oldX + 36, y + 124);
   ctx.restore();
 
   // the asset — the firm, moves from old fund to new vehicle
@@ -44,7 +45,9 @@ registerScene('cvFlow', (g) => {
   ctx.fillText('THE FIRM', assetX - 58, y + 292);
   ctx.font = face(400, 17, FONT_MONO);
   ctx.fillStyle = rgba('#FCF9F1', 0.94);
-  ctx.fillText('same board · same leverage', assetX - 86, y + 322);
+  ctx.font = face(400, 14, FONT_MONO);
+  ctx.fillText('same board ·', assetX - 84, y + 304);
+  ctx.fillText('same leverage', assetX - 84, y + 321);
   ctx.restore();
 
   // NEW VEHICLE — same sponsor
@@ -57,8 +60,10 @@ registerScene('cvFlow', (g) => {
   ctx.fillText('NEW VEHICLE', cvX + 36, y + 66);
   ctx.font = face(400, 18, FONT_MONO);
   ctx.fillStyle = rgba('#FCF9F1', 0.94);
+  ctx.font = face(400, 15, FONT_MONO);
   ctx.fillText('managed by the SAME SPONSOR', cvX + 36, y + 100);
-  ctx.fillText('funded by new secondary buyers', cvX + 36, y + 126);
+  ctx.font = face(400, 15, FONT_MONO);
+  ctx.fillText('funded by new secondary buyers', cvX + 36, y + 124);
   ctx.restore();
 
   // the arrows: old LPs cash OUT; the clock resets
@@ -97,9 +102,9 @@ registerScene('cvFlow', (g) => {
     ctx.font = face(700, 46, FONT_DISPLAY);
     ctx.fillStyle = P.ink;
     ctx.textAlign = 'center';
-    ctx.fillText('"Nothing is changing." — true about the business.', W / 2, 880);
+    ctx.fillText('"Nothing is changing." — true about the business.', W / 2, 812);
     ctx.fillStyle = P.seal;
-    ctx.fillText('False about the ownership.', W / 2, 940);
+    ctx.fillText('False about the ownership.', W / 2, 862);
     ctx.textAlign = 'left';
     ctx.restore();
   }
@@ -124,9 +129,9 @@ registerScene('cvStats', (g) => {
   ];
   const bx = W * 0.5 - 560;
   rows.forEach((r, i) => {
-    const y = 300 + i * 150;
-    evidenceNumeral(ctx, g, bx, y + 34, r.v, r.l, { size: 62, tone: 'ink', t0: r.t0, labelSize: 27, source: r.src });
-    statBar(ctx, g, bx + 760, y + 6, 380, 22, r.f, r.t0 + 200, r.tone);
+    const y = 284 + i * 126;
+    evidenceNumeral(ctx, g, bx, y + 30, r.v, r.l, { size: 56, tone: 'ink', t0: r.t0, labelSize: 25, labelMaxW: 720 });
+    statBar(ctx, g, bx + 760, y + 4, 380, 20, r.f, r.t0 + 200, r.tone);
   });
   const vP = seg(g.gT, 2400, 3000, easeOutCubic);
   ctx.save();
@@ -134,9 +139,10 @@ registerScene('cvStats', (g) => {
   ctx.font = face(600, 38, FONT_DISPLAY);
   ctx.fillStyle = P.seal;
   ctx.textAlign = 'center';
-  ctx.fillText('The textbook exit is no longer the dominant one.', W / 2, 756);
+  ctx.fillText('The textbook exit is no longer the dominant one.', W / 2, 806);
   ctx.textAlign = 'left';
   ctx.restore();
+  sourceTag(ctx, 'Preqin · Mayer Brown (2026) · dossier CV section & projections', W);
 });
 
 // ── 3. THE GUARDRAIL TIMELINE ────────────────────────────────────────────────
@@ -146,7 +152,7 @@ registerScene('guardrailTimeline', (g) => {
   sceneHead(ctx, g, 'THE GUARDRAILS · FAIRNESS, VACATED', 'The price check was deleted', { tone: 'slate', titleSize: 56, y: 110 });
 
   const y = 480;
-  const x0 = W * 0.5 - 640, x1 = W * 0.5 + 640;
+  const x0 = W * 0.5 - 500, x1 = W * 0.5 + 500;
   // the rail
   inkDrawOn(ctx, seg(g.gT, 150, 700, easeOutCubic), x0, y, x1 - x0, 8, (c) => {
     c.beginPath(); c.moveTo(0, 0); c.lineTo(x1 - x0, 0);
@@ -159,12 +165,12 @@ registerScene('guardrailTimeline', (g) => {
         { d: 'NOW', l: 'what remains: §§206(1)-(2), non-waivable', tone: P.ink, t0: 1600 },
       ]
     : [
-        { d: 'JAN 2026', l: 'ILPA disclosure template', tone: P.slate, t0: 250 },
-        { d: 'MAY 2026', l: 'ILPA: rolling investors "no worse off"', tone: P.slate, t0: 800 },
-        { d: '2023', l: 'SEC v. American Infrastructure Funds — >$1.6M settlement', tone: P.seal, t0: 1400 },
+        { d: '2023', l: 'SEC v. American Infrastructure Funds — >$1.6M settlement', tone: P.seal, t0: 250 },
+        { d: 'JAN 2026', l: 'ILPA disclosure template', tone: P.slate, t0: 800 },
+        { d: 'MAY 2026', l: 'ILPA: rolling investors "no worse off"', tone: P.slate, t0: 1400 },
       ];
   stops.forEach((st, i) => {
-    const x = x0 + 130 + i * ((x1 - x0 - 260) / (stops.length - 1));
+    const x = x0 + 110 + i * ((x1 - x0 - 220) / (stops.length - 1));   // chronological, left → right
     const p = seg(g.gT, st.t0, st.t0 + 500, easeOutCubic);
     if (p <= 0) return;
     ctx.save();
@@ -191,8 +197,8 @@ registerScene('guardrailTimeline', (g) => {
       ctx.strokeStyle = P.seal;
       ctx.lineWidth = 4;
       ctx.beginPath();
-      ctx.moveTo(x0 + 130 + ((x1 - x0 - 260) / 2) - 130, y - 46);
-      ctx.lineTo(x0 + 130 + ((x1 - x0 - 260) / 2) + 130, y - 34);
+      ctx.moveTo(x0 + 110 + ((x1 - x0 - 220) / 2) - 130, y - 46);
+      ctx.lineTo(x0 + 110 + ((x1 - x0 - 220) / 2) + 130, y - 34);
       ctx.stroke();
       ctx.restore();
     }
@@ -240,7 +246,7 @@ registerScene('retentionGauge', (g) => {
     if (p <= 0) continue;
     ctx.save();
     ctx.globalAlpha = p;
-    evidencePanel(ctx, g, gd.x, y, 360, 380, { aged: gd.tone === P.verdant });
+    evidencePanel(ctx, g, gd.x, y, 360, 330, { aged: gd.tone === P.verdant });
     const cx = gd.x + 180, cy = y + 190, r = 110;
     ctx.strokeStyle = rgba(P.grid, 0.9);
     ctx.lineWidth = 6;
@@ -261,7 +267,7 @@ registerScene('retentionGauge', (g) => {
     ctx.fillText(gd.label, gd.x + 40, y + 48);
     ctx.font = face(400, 23, FONT_MONO);
     ctx.fillStyle = P.inkSoft;
-    ctx.fillText(gd.sub, gd.x + 40, y + 330);
+    ctx.fillText(gd.sub, gd.x + 40, y + 300);
     ctx.restore();
   }
   // the gap callout
@@ -272,8 +278,8 @@ registerScene('retentionGauge', (g) => {
     ctx.font = face(600, 36, FONT_DISPLAY);
     ctx.fillStyle = P.ink;
     ctx.textAlign = 'center';
-    ctx.fillText('The gap is not a rounding error.', W / 2, 726);
-    ctx.fillText('It is several hundred human beings deciding whether trust is transferable.', W / 2, 774);
+    ctx.fillText('The gap is not a rounding error.', W / 2, 776);
+    ctx.fillText('It is several hundred human beings deciding whether trust is transferable.', W / 2, 816);
     ctx.textAlign = 'left';
     ctx.restore();
   }
@@ -294,7 +300,7 @@ registerScene('attritionBars', (g) => {
     rows.forEach((r, i) => {
       const y = 330 + i * 160;
       evidenceNumeral(ctx, g, W * 0.5 - 540, y + 30, r.v, r.l, { size: 58, tone: 'ink', t0: r.t0, labelSize: 26, source: 'DeVoe & Company survey · via AdvisorHub (2026)' });
-      statBar(ctx, g, W * 0.5 + 120, y + 6, 380, 22, r.f * 2.2, r.t0 + 200, r.tone);
+      statBar(ctx, g, W * 0.5 + 120, y + 6, 380, 22, r.f, r.t0 + 200, r.tone);   // 20 % = one fifth of the track
     });
     // the career-path gap
     const cpP = seg(g.gT, 1400, 2400, easeOutCubic);
@@ -304,8 +310,8 @@ registerScene('attritionBars', (g) => {
     ctx.fillStyle = P.ink;
     ctx.fillText('68% of next-generation advisors want a defined career path.', W * 0.5 - 540, 640);
     ctx.fillText('38% of RIAs have articulated one — down from 50% in 2024.', W * 0.5 - 540, 684);
-    statBar(ctx, g, W * 0.5 - 540, 716, 500, 18, 0.68, 1800, P.verdant);
-    statBar(ctx, g, W * 0.5 - 540, 746, 500, 18, 0.38, 2100, P.seal);
+    statBar(ctx, g, W * 0.5 - 540, 704, 500, 16, 0.68, 1800, P.verdant);
+    statBar(ctx, g, W * 0.5 - 540, 730, 500, 16, 0.38, 2100, P.seal);
     ctx.restore();
     const vP = seg(g.gT, 2600, 3200, easeOutCubic);
     ctx.save();
@@ -313,7 +319,7 @@ registerScene('attritionBars', (g) => {
     ctx.font = face(500, 34, FONT_DISPLAY);
     ctx.fillStyle = P.ink;
     ctx.textAlign = 'center';
-    ctx.fillText('The driver is clarity, not compensation.', W / 2, 764);
+    ctx.fillText('The driver is clarity, not compensation.', W / 2, 800);
     ctx.textAlign = 'left';
     ctx.restore();
   } else {
@@ -348,7 +354,7 @@ registerScene('attritionBars', (g) => {
       ctx.globalAlpha = seg(g.gT, r.t0 + 500, r.t0 + 1300, easeOutCubic);
       ctx.font = face(500, 28, FONT_UI);
       ctx.fillStyle = P.ink;
-      wrapFill(ctx, r.l, W * 0.5 + 180, y - 20, 620, 36);
+      wrapFill(ctx, r.l, W * 0.5 + 180, y - 20, 470, 34);
       ctx.restore();
     });
     const vP = seg(g.gT, 2200, 2800, easeOutCubic);
@@ -400,11 +406,12 @@ registerScene('custodyPipes', (g) => {
   ctx.fillStyle = P.seal;
   ctx.font = face(600, 27, FONT_UI);
   ctx.fillStyle = P.seal;
-  ctx.fillText('Vanguard → Altruist: reported $4.6B — kept standalone ("the integrator chose not to integrate")', W * 0.5 - 560, 672);
-  ctx.fillText('Schwab → Dynasty: minority stake, backed by BlackRock · JPMorgan · Fortress', W * 0.5 - 560, 712);
-  ctx.font = face(400, 23, FONT_MONO);
-  ctx.fillStyle = P.inkSoft;
-  ctx.fillText('front-end ticket charges eliminated → the money moved to back-end revenue sharing and shelf-space fees', W * 0.5 - 560, 752);
+    ctx.font = face(600, 25, FONT_UI);
+    ctx.fillText('Vanguard → Altruist: reported $4.6B — kept standalone ("the integrator chose not to integrate")', W * 0.5 - 560, 708);
+    ctx.fillText('Schwab → Dynasty: minority stake, backed by BlackRock · JPMorgan · Fortress', W * 0.5 - 560, 744);
+    ctx.font = face(400, 21, FONT_MONO);
+    ctx.fillStyle = P.inkSoft;
+    fitText(ctx, 'front-end ticket charges eliminated → the money moved to back-end revenue sharing and shelf-space fees', W * 0.5 - 560, 780, 1240, 21, 400, FONT_MONO, P.inkSoft, 15);
   ctx.restore();
   sourceTag(ctx, 'Kitces.com · "The Latest in Financial #AdvisorTech" (Sept 2026)', W);
 });
@@ -415,9 +422,9 @@ registerScene('doorModels', (g) => {
   sceneHead(ctx, g, 'THE STRUCTURE · WHICH DOOR DID YOUR ADVISOR WALK THROUGH?', 'Three kinds of owner', { tone: 'verdant', titleSize: 56, y: 110 });
 
   const doors = [
-    { t: 'PURE AGGREGATOR', sub: 'keeps its own ADV and brand', note: 'maximum autonomy', tone: P.verdant, x: W * 0.5 - 560 },
-    { t: 'INTEGRATOR', sub: 'a branch under the parent\u2019s ADV', note: 'fully absorbed', tone: P.seal, x: W * 0.5 },
-    { t: 'HYBRID', sub: 'sits between the two', note: 'partial identity', tone: P.slate, x: W * 0.5 + 380 },
+    { t: 'PURE AGGREGATOR', sub: 'keeps its own ADV and brand', note: 'maximum autonomy', tone: P.verdant, x: W * 0.5 - 600 },
+    { t: 'INTEGRATOR', sub: 'a branch under the parent\u2019s ADV', note: 'fully absorbed', tone: P.seal, x: W * 0.5 - 160 },
+    { t: 'HYBRID', sub: 'sits between the two', note: 'partial identity', tone: P.slate, x: W * 0.5 + 280 },
   ];
   doors.forEach((d, i) => {
     const p = seg(g.gT, 200 + i * 300, 900 + i * 300, easeOutCubic);
@@ -451,7 +458,7 @@ registerScene('doorModels', (g) => {
     ctx.fillText(d.t, x + 46, y + h + 48);
     ctx.font = face(400, 22, FONT_MONO);
     ctx.fillStyle = P.inkSoft;
-    ctx.fillText(d.sub, x + 46, y + h + 78);
+    fitText(ctx, d.sub, x + 46, y + h + 78, w - 80, 26, 500, FONT_UI, P.inkSoft, 18);
     ctx.fillStyle = P.ink;
     ctx.font = face(600, 22, FONT_UI);
     ctx.fillText(d.note, x + 46, y + h + 102);
@@ -463,7 +470,7 @@ registerScene('doorModels', (g) => {
   ctx.font = face(500, 36, FONT_DISPLAY);
   ctx.fillStyle = P.ink;
   ctx.textAlign = 'center';
-  ctx.fillText('The door decides how much of the relationship is still your advisor\u2019s.', W / 2, 712);
+  ctx.fillText('The door decides how much of the relationship is still your advisor\u2019s.', W / 2, 784);
   
   ctx.textAlign = 'left';
   ctx.restore();
@@ -488,7 +495,7 @@ registerScene('shelfBundling', (g) => {
   const products = ['TAX', 'TRUST', 'OCIO', 'FAMILY OFFICE', 'PRIVATE CREDIT', 'PRIVATE EQUITY'];
   products.forEach((p2, i) => {
     const row = i < 3 ? 0 : 1;
-    const x = W * 0.5 - 470 + (i % 3) * 330;
+    const x = W * 0.5 - 330 + (i % 3) * 330;   // the row of books is centred on the shelves
     const y = row === 0 ? sy : sy + 190;
     const p = seg(g.gT, 300 + i * 240, 900 + i * 240, easeOutCubic);
     if (p <= 0) return;
@@ -511,8 +518,8 @@ registerScene('shelfBundling', (g) => {
     ctx.restore();
   });
   // the demand stats
-  evidenceNumeral(ctx, g, W * 0.5 - 560, 700, '91%', 'of advisors call private-markets access critical', { size: 76, tone: 'verdant', t0: 1800, labelSize: 25, source: 'AssetMark Advisor Insights · "The RIA Squeeze"' });
-  evidenceNumeral(ctx, g, W * 0.5 + 120, 700, '68%', 'of RIAs without them would switch platforms to get them', { size: 76, tone: 'gilt', t0: 2100, labelSize: 25, source: 'AssetMark Advisor Insights (2026)' });
+  evidenceNumeral(ctx, g, W * 0.5 - 560, 700, '91%', 'of advisors call private-markets access critical', { size: 76, tone: 'verdant', t0: 1800, labelSize: 25, source: 'AssetMark Advisor Insights (2026)' });
+  evidenceNumeral(ctx, g, W * 0.5 + 120, 700, '68%', 'of RIAs would switch platforms to get them', { size: 76, tone: 'gilt', t0: 2100, labelSize: 25, source: 'AssetMark Advisor Insights (2026)' });
 });
 
 // ── 9. THE FEE CONFLICT ──────────────────────────────────────────────────────
@@ -584,7 +591,7 @@ registerScene('feeConflict', (g) => {
       evidencePanel(ctx, g, x, y, 350, 150, { aged: i === 2 });
       ctx.font = face(700, 26, FONT_UI);
       ctx.fillStyle = P.seal;
-      ctx.fillText(it, x + 28, y + 62);
+      fitText(ctx, it, x + 28, y + 62, 350 - 56, 26, 700, FONT_UI, P.seal, 18);
       ctx.font = face(400, 21, FONT_MONO);
       ctx.fillStyle = P.inkSoft;
       ctx.fillText('SEC 2026 exam priorities', x + 28, y + 108);
@@ -659,18 +666,20 @@ registerScene('steelman', (g) => {
   sceneHead(ctx, g, sp.kicker, sp.title, { tone: sp.tone, titleSize: 56, y: 110, maxW: 1360 });
 
   sp.rows.forEach((row, i) => {
-    const y = 296 + i * 164;
+    const y = 284 + i * 148;
     const p = seg(g.gT, 250 + i * 300, 900 + i * 300, easeOutCubic);
     if (p <= 0) return;
     ctx.save();
     ctx.globalAlpha = p;
-    evidencePanel(ctx, g, W * 0.5 - 560, y, 1120, 132, { aged: i === 1 });
-    ctx.font = face(800, 64, FONT_DISPLAY);
+    evidencePanel(ctx, g, W * 0.5 - 560, y, 1120, 126, { aged: i === 1 });
+    ctx.font = face(800, 60, FONT_DISPLAY);
     ctx.fillStyle = P[sp.tone];
-    ctx.fillText(row[0], W * 0.5 - 510, y + 78);
-    ctx.font = face(500, 30, FONT_UI);
+    fitText(ctx, row[0], W * 0.5 - 510, y + 76, 520, 60, 800, FONT_DISPLAY, P[sp.tone], 34);
+    ctx.font = face(500, 28, FONT_UI);
     ctx.fillStyle = P.ink;
-    ctx.fillText(row[1], W * 0.5 + 40, y + 70);
+    const lrows = wrap(ctx, row[1], 500, 26, 500, FONT_UI);
+    ctx.font = face(500, lrows.length > 1 ? 23 : 27, FONT_UI);
+    lrows.forEach((r, li) => ctx.fillText(r, W * 0.5 + 40, y + (lrows.length > 1 ? 54 + li * 30 : 72)));
     ctx.restore();
   });
   const vP = seg(g.gT, 2200, 2900, easeOutCubic);
@@ -679,7 +688,7 @@ registerScene('steelman', (g) => {
   ctx.font = face(500, 38, FONT_DISPLAY);
   ctx.fillStyle = P.ink;
   ctx.textAlign = 'center';
-  ctx.fillText(sp.verdict, W / 2, 762);
+  fitText(ctx, sp.verdict, W / 2, 778, 1150, 38, 500, FONT_DISPLAY, P.ink, 28);
   ctx.textAlign = 'left';
   ctx.restore();
   sourceTag(ctx, 'Gorman Jones · Mercer · SEC 2026 priorities · Cerulli · Deloitte · VastAdvisor · NACD (2026)', W);

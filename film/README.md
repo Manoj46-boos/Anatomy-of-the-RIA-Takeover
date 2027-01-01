@@ -45,8 +45,10 @@ film/
 │   │   ├── camera.ts      desk-level camera: presses, drifts, whip smear, page turn
 │   │   ├── vfx.ts         paper world, grain, stamps, highlights, redactions,
 │   │   │                  wax seals, tally, ink draw-on, dust, pen trails
-│   │   ├── figures.ts     figure anatomy: bones, hands, shoes, head, visemes
-│   │   ├── figures-poses.ts pose library, walk cycle, drawFigure assembly
+│   │   ├── figure3d.ts    the 3D PRESENTER — pre-rendered Cycles sprite clips (RGBA)
+│   │   ├── presenter.ts   presenter direction: gesture events, pointing, clip changes
+│   │   ├── narration.ts   narration-driven pointing target: what the words around a gesture name
+│   │   ├── layout.ts      the layout contract: safe area, presenter lane, focus points
 │   │   ├── captions.ts    word-window karaoke captions
 │   │   ├── chrome.ts      masthead, folio, progress rail, chapter cards
 │   │   ├── registry.ts    scene registry (cycle-free)
@@ -65,11 +67,35 @@ film/
     ├── synthesize.mjs     one-time narration synthesis (cached to build/tts/)
     ├── render-clip.mjs    screening cut: frames → ffmpeg → concat + master audio
     ├── render-full.mjs    the entire film
+    ├── build-atlas.mjs    the presenter's sprite atlas (Blender / bpy, Cycles CPU)
+    ├── qa-layout.mjs      layout QA on rendered frames (text boxes vs lanes/panels)
+    ├── qa-motion.mjs      retention QA (static stretches, per-beat change gaps)
     └── frame-dump.mjs     QA stills (works pre-TTS with a synthetic manifest)
+blender/
+├── character_atlas.py    the signature rigged character → sprite clips
+└── film3d/               the rig, the look (materials, light rig), the Blender renderer
+kaggle_run.py             the whole render on a free Kaggle session → Hugging Face Hub
 ```
 
 Every frame is a pure function of `(timeline, tMs)` — scrub-safe and
 deterministic, same law as Film № 5.
+
+## The 3D presenter
+
+The host is a rigged Blender figure (`blender/`, armature with hand/foot IK
+targets and pole targets, squash on the spine, a face rig) rendered once with
+Cycles into transparent sprite clips — `idle · talk · hold · think · brace ·
+seated` (loops) and `present · point_m30…p30 · shrug · react` (one-shots).
+Every loop begins and ends in the rest pose, so the engine can join any two
+clips by playing the previous one back to its first frame — no pops, no
+cross-fade ghosts. On every beat the presenter stands in a reserved lane on the
+left (no scene text may enter it — `tools/qa-layout.mjs` fails the build if it
+does), the content is shifted and scaled into the remaining column, and the
+figure gestures roughly every 3.2 s, snapped to spoken word onsets: it points
+at the element the narration names at that moment (`core/narration.ts` — else
+at the scene's focus; the finger clip is chosen so the tip lies on the
+shoulder→target line), presents, thinks, reacts on pay-off lines, and talks or
+breathes in between. Each gesture also starts a new camera move.
 
 ## Render it
 
@@ -79,6 +105,13 @@ npm install
 
 # 1. narration (one-time, ~3 min, cached; needs network for Edge TTS)
 node tools/synthesize.mjs
+
+# 1b. the 3D presenter's sprite atlas (one-time; Blender or `pip install bpy`)
+npm run atlas
+
+# QA — layout (text boxes vs the presenter lane, panels, captions, each other)
+#      and retention (static stretches); both exit non-zero on a violation
+npm run qa
 
 # 2a. the screening cut (~8 min: cold open → payoff → Savant → PMI → Clock → close)
 node tools/render-clip.mjs --cut screening
@@ -91,7 +124,12 @@ node tools/frame-dump.mjs --at 4000,134000,1390000
 ```
 
 Output lands in `../../download/` as `*.mp4` (H.264 CRF 17, AAC 192k,
-faststart). Chapter list for YouTube is produced by
+faststart).
+
+On a free Kaggle CPU session (no manual editing, no tokens in code): add a
+Kaggle secret `HF_TOKEN`, then `!cd film && python kaggle_run.py --repo YOU/REPO`
+— it installs Node + ffmpeg, synthesizes the narration, builds the atlas,
+renders the film and uploads the master to the Hugging Face Hub. Chapter list for YouTube is produced by
 `node -e "import('./src/core/timeline.ts').then(async m => console.log(m.youtubeChapters(m.buildTimeline(require('./build/tts/manifest.json') && {lines:[]}, 24))))"`
 — or simply copy the chapter list from the script's packaging section.
 
